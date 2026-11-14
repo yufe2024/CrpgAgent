@@ -1,5 +1,8 @@
 from typing import Literal
+from typing import Literal
+from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic import BaseModel,Field
 
 class Character(BaseModel):
@@ -12,6 +15,7 @@ class Character(BaseModel):
 
 class GameState(BaseModel):
     id: str
+    #叫状态更合适，目前意义不明
     version: int = 0
     location: str = "entrance"
     character: Character
@@ -26,3 +30,36 @@ class GameState(BaseModel):
     turn_count: int = 0
     check_count: int = 0
     checks_succeeded: int = 0
+
+
+class Action(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+
+    action_type:Literal[
+        "look", "talk", "move", "interact",
+        "take", "clarify", "unsupported"
+    ]
+    target_id:str|None=None
+    interaction_id:str|None=None
+    utterance:str=Field(default ="",max_length=1000)
+
+
+class ActionRequest(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+
+    request_id:UUID
+    text:str|None=Field(
+        default=None,min_length=1,max_length=1000
+    )
+    action:Action|None=None
+
+    @model_validator(mode="after")
+    def one_input(self):
+        if (self.text is None)==(self.action is None):
+            raise ValueError("请提供一段文字或一个明确行动")
+        if self.text is not None:
+            self.text = self.text.strip()
+            if not self.text:
+                raise ValueError("请输入想做的事")
+        return self
+
