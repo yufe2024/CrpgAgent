@@ -1,4 +1,4 @@
-from typing import Literal
+from typing import Any,Literal
 from typing import Literal
 from uuid import UUID
 
@@ -34,7 +34,7 @@ class GameState(BaseModel):
 
 class Action(BaseModel):
     model_config=ConfigDict(extra="forbid")
-
+    #Literal 限制只允许出现以下字段
     action_type:Literal[
         "look", "talk", "move", "interact",
         "take", "clarify", "unsupported"
@@ -62,4 +62,23 @@ class ActionRequest(BaseModel):
             if not self.text:
                 raise ValueError("请输入想做的事")
         return self
+
+class CheckResult(BaseModel):
+    skill:str
+    skill_name:str
+    ability_name:str
+    rolls:list[int]
+    selected:list[int]
+    mode:Literal["normal","advantage","disadvantage"]
+    modifier:int
+    proficiency:int
+    total:int
+    dc:int
+    success:bool
+
+class Outcome(BaseModel):
+    accepted:bool=True
+    text:str
+    check:CheckResult|None=None
+    changes:dict[str,Any]=Field(default_factory=dict)
 
