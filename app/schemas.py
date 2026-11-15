@@ -68,7 +68,7 @@ class CheckResult(BaseModel):
     skill_name:str
     ability_name:str
     rolls:list[int]
-    selected:list[int]
+    selected:int
     mode:Literal["normal","advantage","disadvantage"]
     modifier:int
     proficiency:int
