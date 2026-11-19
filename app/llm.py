@@ -105,41 +105,43 @@ class LiveModel:
                 "content":json.dumps(context,ensure_ascii=False),
             },
         ]
-        metrics=[]
-        for attempt in range(2):
-            data,timing=await self._chat(messages,stage)
-            metrics.append(timing)
+        async def call_model(state:OutputState)->dict:
+            data,timing=await self._chat(state["messages"],stage)
+            return {
+                "data":data,
+                "attempts":state["attempts"]+1,
+                "metrics":[*state["metrics"],timing],
+            }
 
+        def validate_answer(state:OutputState)->dict:
             content=None
-
             try:
-                content = data["choices"][0]["message"]["content"]
-                parsed = self._validate_output(content, schema)
-                return parsed, metrics
-            except(
-                ValidationError,ValueError,KeyError,
-                IndexError,TypeError,
-            )as exc:
-                if attempt==1:
-                    raise ModelError("模型输出格式不合格，请重试。")from exc
+                content=state["data"]["choices"][0]["message"]["content"]
+                parsed=self._validate_output(content,schema)
+                return {"parsed":parsed}
+            except(ValueError,KeyError,IndexError,TypeError)as exc:
+                if state["attempts"]>=2:
+                    raise ModelError("模型输出不合格，请重试")from exc
 
-                if isinstance(content,str)and content:
-                    messages.append({
-                        "role":"assistant",
-                        "content":content,
-                    })
-                # 只反馈校验原因，避免把输入内容重复塞进错误消息
                 if isinstance(exc,ValidationError):
-                    errors=exc.errors(
-                        include_url=False,
-                        include_input=False,
-                        include_context=False,
+                    reason=json.dumps(
+                        exc.errors(
+                            include_url=False,
+                            include_input=False,
+                            include_context=False,
+                        ),
+                        ensure_ascii=False,
                     )
-                    reason=json.dumps(errors,ensure_ascii=False)
-                elif isinstance(exc, ValueError):
-                    reason = str(exc)
+                elif isinstance(exc,ValueError):
+                    reason=str(exc)
                 else:
                     reason = "响应中缺少可解析的回答文本，或字段类型错误"
+
+
+                messages=state["messages"].copy()
+                if isinstance(content, str) and content:
+                    messages.append({"role": "assistant", "content": content})
+
                 messages.append({
                     "role": "user",
                     "content": (
@@ -148,6 +150,28 @@ class LiveModel:
                         "不要添加说明或额外字段。"
                     ),
                 })
+                return {"messages": messages, "parsed": None}
+
+        def after_validation(state: OutputState) -> str:
+            return "done" if state["parsed"] is not None else "retry"
+
+        builder = StateGraph(OutputState)
+        builder.add_node("call_model", call_model)
+        builder.add_node("validate_answer", validate_answer)
+        builder.add_edge(START, "call_model")
+        builder.add_edge("call_model", "validate_answer")
+        builder.add_conditional_edges(
+            "validate_answer",
+            after_validation,
+            {"done": END, "retry": "call_model"},
+        )
+
+        result = await builder.compile().ainvoke({
+            "messages": messages,
+            "attempts": 0,
+            "metrics": [],
+        })
+        return result["parsed"], result["metrics"]
 
     async def interpret(self, context):
         prompt = (
