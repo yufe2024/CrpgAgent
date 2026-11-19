@@ -1,5 +1,8 @@
 from time import perf_counter
 import json
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
 from app.content import CONTENT, new_game
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -9,6 +12,13 @@ import httpx
 
 class ModelError(Exception):
     pass
+
+class OutputState(TypedDict, total=False):
+    messages: list[dict]
+    attempts: int
+    data: dict
+    metrics: list[dict]
+    parsed: BaseModel | None
 
 
 class LiveModel:
@@ -68,6 +78,16 @@ class LiveModel:
         }
         return data, metrics
 
+
+    @staticmethod
+    def _validate_output(content,schema):
+        parsed=schema.model_validate_json(content)
+
+        if schema is Narration and not parsed.text.strip():
+            raise ValueError("叙述不能只包含空白")
+
+        return parsed
+
     async def _json(self,prompt,context,schema,stage):
         messages=[
             {
@@ -93,12 +113,9 @@ class LiveModel:
             content=None
 
             try:
-                content=data["choices"][0]["message"]["content"]
-                parsed=schema.model_validate_json(content)
-
-                if schema is Narration and not parsed.text.strip():
-                    raise ValueError("叙述不能只包含空白")
-                return parsed,metrics
+                content = data["choices"][0]["message"]["content"]
+                parsed = self._validate_output(content, schema)
+                return parsed, metrics
             except(
                 ValidationError,ValueError,KeyError,
                 IndexError,TypeError,
