@@ -86,3 +86,49 @@ def resolve_interaction(
         Outcome(text=interaction[result_key], check=check),
         interaction["minutes"],
     )
+
+
+def execute(
+        state:GameState,action:Action,roll=roll_d20
+)->tuple[GameState,Outcome]:
+    if state.quest_status=="complete":
+        return state,Outcome(accepted=False,text="这次委托已完成")
+
+    if action.action_type not in {"interact", "move", "look", "talk", "take"}:
+        return state, Outcome(accepted=False, text="当前不支持这项行动。")
+    if action.action_type not in {"interact", "move"}:
+        return state, Outcome(accepted=False, text="当前不支持这项行动。")
+
+    updated=state.model_copy(deep=True)
+
+    if action.action_type == "interact":
+        outcome, minutes = resolve_interaction(updated, action, roll=roll)
+        if not outcome.accepted:
+            return state, outcome
+    elif action.action_type=="move":
+        destination = action.target_id
+        if destination is None or not can_move(state, destination):
+            return state, Outcome(accepted=False, text="这条路目前无法通行。")
+
+        updated.location = destination
+        outcome = Outcome(text=describe_scene(updated))
+        minutes = 1
+    else:
+        scene=CONTENT["scenes"][state.location]
+        target_id=action.target_id
+        taget=scene["targets"].get(target_id)
+        minutes=1
+
+
+        # 合法行动统一更新回合统计，包括检定失败的交互
+        updated.version += 1
+        updated.turn_count += 1
+        updated.game_minutes += minutes
+
+        before = state.model_dump()
+        outcome.changes = {
+            key: {"before": before[key], "after": value}
+            for key, value in updated.model_dump().items()
+            if before[key] != value
+        }
+        return updated,outcome

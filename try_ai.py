@@ -3,7 +3,7 @@ import asyncio
 from app.config import Settings
 from app.content import CONTENT, new_game
 from app.context import interpretation_context
-from app.engine import describe_scene, resolve_interaction
+from app.engine import describe_scene, execute
 from app.llm import LiveModel, ModelError
 
 
@@ -27,11 +27,11 @@ async def main():
 
         # 第二阶段：程序负责检查、掷骰和修改状态
         updated = state.model_copy(deep=True)
-        outcome, minutes = resolve_interaction(updated, action)
-
+        updated, outcome = execute(state, action)
         print("\n程序结算：", outcome.text)
         print("行动是否被接受：", outcome.accepted)
-        print("本次耗时分钟数：", minutes)
+        print("累计游戏分钟数：", updated.game_minutes)
+        print("状态变化：", outcome.changes)
 
         if outcome.check is not None:
             print("检定明细：")

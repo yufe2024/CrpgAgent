@@ -19,6 +19,8 @@ class OutputState(TypedDict, total=False):
     data: dict
     metrics: list[dict]
     parsed: BaseModel | None
+    stage:str
+    schema:type[BaseModel]
 
 
 class LiveModel:
@@ -29,9 +31,75 @@ class LiveModel:
             timeout=settings.timeout,
             transport=transport,
         )
+        self._output_graph=self._build_output_graph()
 
     async def close(self):
         await self.client.aclose()
+
+    def _build_output_graph(self):
+        async def call_model(state: OutputState) -> dict:
+            data, timing = await self._chat(state["messages"], state["stage"])
+            return {
+                "data": data,
+                "attempts": state["attempts"] + 1,
+                "metrics": [*state["metrics"], timing],
+            }
+
+        def validate_answer(state:OutputState)->dict:
+            content=None
+            try:
+                content=state["data"]["choices"][0]["message"]["content"]
+                parsed=self._validate_output(content,state["schema"])
+                return {"parsed":parsed}
+            except(ValueError,KeyError,IndexError,TypeError)as exc:
+                if state["attempts"]>=2:
+                    raise ModelError("模型输出不合格，请重试")from exc
+
+                if isinstance(exc,ValidationError):
+                    reason=json.dumps(
+                        exc.errors(
+                            include_url=False,
+                            include_input=False,
+                            include_context=False,
+                        ),
+                        ensure_ascii=False,
+                    )
+                elif isinstance(exc,ValueError):
+                    reason=str(exc)
+                else:
+                    reason = "响应中缺少可解析的回答文本，或字段类型错误"
+
+
+                messages=state["messages"].copy()
+                if isinstance(content, str) and content:
+                    messages.append({"role": "assistant", "content": content})
+
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        f"上次输出校验失败，原因：{reason}\n"
+                        "请修正并重新输出符合 JSON Schema 的完整 JSON 对象。"
+                        "不要添加说明或额外字段。"
+                    ),
+                })
+                return {"messages": messages, "parsed": None}
+
+
+        def after_validation(state: OutputState) -> str:
+            return "done" if state["parsed"] is not None else "retry"
+
+        builder = StateGraph(OutputState)
+        builder.add_node("call_model", call_model)
+        builder.add_node("validate_answer", validate_answer)
+        builder.add_edge(START, "call_model")
+        builder.add_edge("call_model", "validate_answer")
+        builder.add_conditional_edges(
+            "validate_answer",
+            after_validation,
+            {"done": END, "retry": "call_model"},
+        )
+        return builder.compile()
+
 
     async def _chat(self, messages, stage):
         body = {
@@ -105,69 +173,11 @@ class LiveModel:
                 "content":json.dumps(context,ensure_ascii=False),
             },
         ]
-        async def call_model(state:OutputState)->dict:
-            data,timing=await self._chat(state["messages"],stage)
-            return {
-                "data":data,
-                "attempts":state["attempts"]+1,
-                "metrics":[*state["metrics"],timing],
-            }
 
-        def validate_answer(state:OutputState)->dict:
-            content=None
-            try:
-                content=state["data"]["choices"][0]["message"]["content"]
-                parsed=self._validate_output(content,schema)
-                return {"parsed":parsed}
-            except(ValueError,KeyError,IndexError,TypeError)as exc:
-                if state["attempts"]>=2:
-                    raise ModelError("模型输出不合格，请重试")from exc
-
-                if isinstance(exc,ValidationError):
-                    reason=json.dumps(
-                        exc.errors(
-                            include_url=False,
-                            include_input=False,
-                            include_context=False,
-                        ),
-                        ensure_ascii=False,
-                    )
-                elif isinstance(exc,ValueError):
-                    reason=str(exc)
-                else:
-                    reason = "响应中缺少可解析的回答文本，或字段类型错误"
-
-
-                messages=state["messages"].copy()
-                if isinstance(content, str) and content:
-                    messages.append({"role": "assistant", "content": content})
-
-                messages.append({
-                    "role": "user",
-                    "content": (
-                        f"上次输出校验失败，原因：{reason}\n"
-                        "请修正并重新输出符合 JSON Schema 的完整 JSON 对象。"
-                        "不要添加说明或额外字段。"
-                    ),
-                })
-                return {"messages": messages, "parsed": None}
-
-        def after_validation(state: OutputState) -> str:
-            return "done" if state["parsed"] is not None else "retry"
-
-        builder = StateGraph(OutputState)
-        builder.add_node("call_model", call_model)
-        builder.add_node("validate_answer", validate_answer)
-        builder.add_edge(START, "call_model")
-        builder.add_edge("call_model", "validate_answer")
-        builder.add_conditional_edges(
-            "validate_answer",
-            after_validation,
-            {"done": END, "retry": "call_model"},
-        )
-
-        result = await builder.compile().ainvoke({
+        result = await self._output_graph.ainvoke({
             "messages": messages,
+            "stage": stage,
+            "schema": schema,
             "attempts": 0,
             "metrics": [],
         })
