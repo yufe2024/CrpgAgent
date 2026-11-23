@@ -116,19 +116,54 @@ def execute(
     else:
         scene=CONTENT["scenes"][state.location]
         target_id=action.target_id
-        taget=scene["targets"].get(target_id)
+        target=scene["targets"].get(target_id)
         minutes=1
 
+        if action.action_type == "look":
+            if target_id is not None and target is None:
+                return state, Outcome(accepted=False, text="这里没有这个目标。")
 
-        # 合法行动统一更新回合统计，包括检定失败的交互
-        updated.version += 1
-        updated.turn_count += 1
-        updated.game_minutes += minutes
+            descriptions = []
+            if target_id is None:
+                descriptions.append(describe_scene(state))
+                entries = scene["targets"].items()
+            else:
+                entries = [(target_id, target)]
 
-        before = state.model_dump()
-        outcome.changes = {
-            key: {"before": before[key], "after": value}
-            for key, value in updated.model_dump().items()
-            if before[key] != value
-        }
-        return updated,outcome
+            for entry_id, entry in entries:
+                # 已收入背包的物品不再出现在场景里
+                if entry.get("item") and entry_id in state.inventory:
+                    continue
+                descriptions.append(entry["description"])
+                fact = entry.get("discovery")
+                if fact and fact not in updated.known_facts:
+                    updated.known_facts.append(fact)
+
+            outcome = Outcome(
+                text="\n".join(descriptions) or "这件物品已经被你收好了。"
+            )
+
+        elif action.action_type == "talk":
+            if target is None or "talk" not in target:
+                return state, Outcome(accepted=False, text="这里没有可以交谈的目标。")
+
+            fact = target.get("talk_discovery")
+            if fact and fact not in updated.known_facts:
+                updated.known_facts.append(fact)
+            outcome = Outcome(text=target["talk"])
+
+        elif action.action_type == "take":
+            if target_id is None or target is None or not target.get("item"):
+                return state, Outcome(accepted=False, text="这里没有这件可拾取的物品。")
+            if target_id in state.inventory:
+                return state, Outcome(accepted=False, text="这件物品已经在背包里。")
+
+            updated.inventory.append(target_id)
+            outcome = Outcome(text=f"你收起了{target['name']}。")
+        completion=CONTENT["completion"]
+        if (
+                updated.location == completion["location"]
+                and meets_conditions(updated, completion)
+        ):
+            updated.quest_status = "complete"
+            outcome.text += "\n\n" + CONTENT["ending"]
