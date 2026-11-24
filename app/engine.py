@@ -9,7 +9,7 @@ def meets_conditions(state:GameState,conditions:dict)->bool:
         if not state.flags.get(flag,False):
             return False
 
-    for item_id in conditions.get("requries_items",[]):
+    for item_id in conditions.get("requires_items",[]):
         if item_id not in state.inventory:
             return False
     return True
@@ -91,15 +91,19 @@ def resolve_interaction(
 def execute(
         state:GameState,action:Action,roll=roll_d20
 )->tuple[GameState,Outcome]:
-    if state.quest_status=="complete":
-        return state,Outcome(accepted=False,text="这次委托已完成")
+    if state.quest_status == "complete":
+        return state, Outcome(accepted=False, text="这次委托已完成。")
+
+    if action.action_type == "clarify":
+        return state, Outcome(
+            accepted=False,
+            text=action.utterance or "你想具体怎么做？",
+        )
 
     if action.action_type not in {"interact", "move", "look", "talk", "take"}:
         return state, Outcome(accepted=False, text="当前不支持这项行动。")
-    if action.action_type not in {"interact", "move"}:
-        return state, Outcome(accepted=False, text="当前不支持这项行动。")
 
-    updated=state.model_copy(deep=True)
+    updated = state.model_copy(deep=True)
 
     if action.action_type == "interact":
         outcome, minutes = resolve_interaction(updated, action, roll=roll)
@@ -160,10 +164,24 @@ def execute(
 
             updated.inventory.append(target_id)
             outcome = Outcome(text=f"你收起了{target['name']}。")
-        completion=CONTENT["completion"]
-        if (
-                updated.location == completion["location"]
-                and meets_conditions(updated, completion)
-        ):
-            updated.quest_status = "complete"
-            outcome.text += "\n\n" + CONTENT["ending"]
+    completion = CONTENT["completion"]
+    if (
+        updated.location == completion["location"]
+        and meets_conditions(updated, completion)
+    ):
+        updated.quest_status = "complete"
+        outcome.text += "\n\n" + CONTENT["ending"]
+
+    updated.version += 1
+    updated.turn_count += 1
+    updated.game_minutes += minutes
+
+    before = state.model_dump()
+    after = updated.model_dump()
+    outcome.changes = {
+        key: {"before": before[key], "after": value}
+        for key, value in after.items()
+        if before[key] != value
+    }
+
+    return updated, outcome
