@@ -211,7 +211,12 @@
           "target_id": "debris",
           "label": "逐件清理杂物 · 10 分钟",
           "minutes": 10,
-          "success": "你花了十分钟，把木架和碎石逐件搬到墙边。木门顺利打开，内室就在眼前。"
+          "success": "你花了十分钟，把木架和碎石逐件搬到墙边。木门顺利打开，内室就在眼前。",
+          "success_effects": {
+            "set_flags": {
+              "door_open": true
+            }
+          }
         }
       }
     },
