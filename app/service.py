@@ -1,12 +1,22 @@
 from .content import CONTENT
+from .content import new_game
+from .storage import GameStore
+
 from .context import interpretation_context
 from .engine import describe_scene,execute
 from .llm import ModelError
 from .schemas import ActionRequest,GameState
 
 class GameService:
-    def __init__(self,model):
+    def __init__(self,model,store:GameStore|None=None):
         self.model=model
+        self.store=store
+
+    def creat_game(self)->GameState:
+        state=new_game()
+        if self.store is not None:
+            self.store.save(state)
+        return state
 
     async def act(
     self,state:GameService,request:ActionRequest,history:list[dict])->dict:
@@ -23,6 +33,9 @@ class GameService:
             metrics.extend(timings)
 
         updated,outcome=execute(state,action)
+        if outcome.accepted and self.store is not None:
+            self.store.save(updated)
+
         flavor=None
         warning=None
 
