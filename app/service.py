@@ -20,6 +20,19 @@ class GameService:
 
     async def act(
     self,state:GameService,request:ActionRequest,history:list[dict])->dict:
+        request_id=str(request.request_id)
+
+        if self.store is not None:
+            cached=self.store.load_action_result(str(state.id),request_id)
+            if cached is not None:
+                saved_state,saved_outcome=cached
+                return{
+                    "state":saved_state,
+                    "outcome":saved_outcome,
+                    "flavor":None,
+                    "warning":None,
+                    "metrics":[],
+                }
         metrics = []
         action = request.action
         text = request.text
@@ -33,8 +46,8 @@ class GameService:
             metrics.extend(timings)
 
         updated,outcome=execute(state,action)
-        if outcome.accepted and self.store is not None:
-            self.store.save(updated)
+        if self.store is not None:
+            self.store.save_action_result()
 
         flavor=None
         warning=None
