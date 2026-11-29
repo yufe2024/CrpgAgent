@@ -1,21 +1,21 @@
 import sqlite3
 from contextlib import closing
 
-from .schemas import GameState
+from .schemas import GameState,Outcome
 
 class GameStore:
     def __init__(self,path:str="adventrue.db"):
         self.path=path
         with closing(sqlite3.connect(self.path)) as db:
             with db:
-                db.execute(
-                    """"
-                    CREATE TABLE IF NOT EXISTS games(
-                    id TEXT PRIMARY KEY,
-                    state_json TEXT NOT NULL
-                    )
-                    """
-                )
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS action_requests (
+                    game_id TEXT NOT NULL,
+                    request_id TEXT NOT NULL,
+                    state_json TEXT NOT NULL,                                    outcome_json TEXT NOT NULL,
+                    PRIMARY KEY (game_id, request_id)
+                                    )
+                                """)
     def save(self,state:GameState)->None:
         with closing(sqlite3.connect(self.path))as db:
             with db:
@@ -36,3 +36,42 @@ class GameStore:
             if row is None:
                 return None
             return GameState.model_validate_json(row[0])
+    def load_action_result(self,game_id:str,request_id:str)->tuple[GameState,Outcome]|None:
+        with closing(sqlite3.connect(self.path)) as db:
+            row=db.execute(
+                """
+                SELECT state_json,outcome_json
+                FROM action_requests
+                WHERE game_id=?AND request_id=?
+                """,
+                (game_id,request_id)
+            ).fetchone()
+
+        if row is None:
+            return None
+        return (
+            GameState.model_validate_json(row[0]),
+            Outcome.model_validate_json(row[1]),
+        )
+
+    def save_action_result(
+            self,request_id:str,state:GameState,outcome:Outcome)->None:
+        game_id=str(state.id)
+        state_json=state.model_dump_json()
+        outcome_json=outcome.model_dump_json()
+
+        with closing(sqlite3.connect(self.path))as db:
+            with db:
+                db.execute(
+                    """"
+                    INSERT INTO action_requests
+                        (game_id,request_id,state_json,outcome_json)
+                    VALUES(?,?,?,?)
+                    """,
+                    (game_id,request_id,state_json,outcome_json),
+                )
+                if outcome.accepted:
+                    db.execute(
+                        "UPDATE games SET state_json=? WHERE id =?",
+                        (state_json,game_id)
+                    )
