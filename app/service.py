@@ -12,34 +12,32 @@ class GameService:
         self.model=model
         self.store=store
 
-    def creat_game(self)->GameState:
+    def create_game(self)->GameState:
         state=new_game()
         if self.store is not None:
             self.store.save(state)
         return state
 
+    creat_game = create_game
+
     async def act(
-    self,state:GameService,request:ActionRequest,history:list[dict])->dict:
+    self,state:GameState,request:ActionRequest,history:list[dict])->dict:
         request_id=str(request.request_id)
 
         if self.store is not None:
             cached=self.store.load_action_result(str(state.id),request_id)
             if cached is not None:
-                saved_state,saved_outcome=cached
-                return{
-                    "state":saved_state,
-                    "outcome":saved_outcome,
-                    "flavor":None,
-                    "warning":None,
-                    "metrics":[],
-                }
+                return self._cached_response(cached)
+            state = self.store.load(str(state.id))
+            if state is None:
+                raise KeyError("找不到这份存档。")
         metrics = []
         action = request.action
         text = request.text
 
         if action is None:
-            if text is None:
-                raise ValueError("请提供一段文字或一个明确行动。")
+            if self.model is None:
+                raise ModelError("文本行动需要配置 LLM_API_KEY 或 DEEPSEEK_API_KEY。")
 
             context = interpretation_context(state, text, history)
             action, timings = await self.model.interpret(context)
@@ -47,7 +45,9 @@ class GameService:
 
         updated,outcome=execute(state,action)
         if self.store is not None:
-            self.store.save_action_result()
+            cached = self.store.save_action_result(request_id,updated,outcome)
+            if cached is not None:
+                return self._cached_response(cached)
 
         flavor=None
         warning=None
@@ -71,4 +71,15 @@ class GameService:
             "flavor": flavor,
             "warning": warning,
             "metrics": metrics,
+        }
+
+    @staticmethod
+    def _cached_response(cached):
+        state, outcome = cached
+        return {
+            "state": state,
+            "outcome": outcome,
+            "flavor": None,
+            "warning": None,
+            "metrics": [],
         }
