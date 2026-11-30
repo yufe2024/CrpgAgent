@@ -7,42 +7,13 @@ from pydantic import ValidationError
 
 from app.config import Settings
 from app.content import CONTENT
-from app.engine import can_move, describe_scene
+from app.engine import describe_scene
 from app.llm import LiveModel, ModelError
 from app.rules import check_text
 from app.schemas import Action, ActionRequest, GameState
 from app.service import GameService
 from app.storage import GameStore, StaleGameState
-
-
-def scene_actions(state: GameState) -> list[tuple[str, Action]]:
-    scene = CONTENT["scenes"][state.location]
-    actions = [("观察周围", Action(action_type="look"))]
-    for target_id, target in scene["targets"].items():
-        if target.get("item") and target_id in state.inventory:
-            continue
-        name = target["name"]
-        actions.append((f"观察{name}", Action(action_type="look", target_id=target_id)))
-        if "talk" in target:
-            actions.append((f"与{name}交谈", Action(action_type="talk", target_id=target_id)))
-        if target.get("item"):
-            actions.append((f"拾取{name}", Action(action_type="take", target_id=target_id)))
-    for interaction_id, interaction in scene["interactions"].items():
-        fact = interaction.get("requires_fact")
-        if interaction_id in state.attempted_checks or (fact and fact not in state.known_facts):
-            continue
-        actions.append((
-            interaction["label"],
-            Action(action_type="interact", target_id=interaction["target_id"],
-                   interaction_id=interaction_id),
-        ))
-    for destination in scene["exits"]:
-        if can_move(state, destination):
-            actions.append((
-                f'前往{CONTENT["scenes"][destination]["name"]}',
-                Action(action_type="move", target_id=destination),
-            ))
-    return actions
+from app.view import scene_actions
 
 
 async def play(service: GameService, store: GameStore, state: GameState) -> None:
