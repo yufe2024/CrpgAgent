@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b1b">
+  <meta name="description" content="一个由 AI 主持、规则由程序结算的中文微型冒险。">
+  <title>遗迹中的信物 · 微型冒险</title>
+  <link rel="icon" href="/static/images/leaf.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="/" aria-label="遗迹中的信物首页">
+      <img src="/static/images/leaf.svg" alt="" width="42" height="42">
+      <div><span class="overline">A SMALL ADVENTURE</span><h1>遗迹中的信物</h1></div>
+    </a>
+    <div class="header-actions">
+      <span class="connection"><i></i><span id="model-label">连接主持中</span></span>
+      <button id="restart" class="quiet-button" type="button" disabled><span aria-hidden="true">↻</span> 新的旅程</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="expedition" aria-label="冒险主区域">
+      <div class="scene-card">
+        <img id="scene-image" class="scene-image" src="/static/images/entrance.svg" alt="暮色中的礼拜堂遗迹入口">
+        <div class="scene-shade"></div>
+        <div class="scene-top"><span class="scene-tag">白栎礼拜堂</span><span id="journey-time" class="scene-time">旅程尚未开始</span></div>
+        <div class="scene-caption"><span id="scene-eyebrow" class="overline">01 / THE THRESHOLD</span><h2 id="scene-name">遗迹入口</h2><p id="scene-description">暮色沿石阶而下。一份委托，一枚信物，一段等待你书写的旅程。</p></div>
+      </div>
+
+      <section class="journal panel" aria-labelledby="journal-heading">
+        <div class="panel-heading journal-heading"><h2 id="journal-heading"><span class="tiny-symbol">✦</span> 冒险纪事</h2><span id="save-status" class="muted">正在读取旅程</span></div>
+        <div id="messages" class="messages" role="log" aria-label="冒险消息" aria-live="polite" aria-relevant="additions"></div>
+        <div id="waiting" class="waiting" role="status" hidden><span class="waiting-dots"><i></i><i></i><i></i></span> 主持正在倾听你的行动…</div>
+      </section>
+
+      <section class="composer panel" aria-label="行动输入">
+        <div id="suggestions" class="suggestions" aria-label="建议行动"></div>
+        <form id="action-form">
+          <label class="sr-only" for="action-input">描述你的行动</label>
+          <textarea id="action-input" rows="1" maxlength="1000" placeholder="你想怎么做？说说你的行动…" disabled></textarea>
+          <button id="send" class="primary-button" type="submit" disabled>发送 <span aria-hidden="true">↗</span></button>
+        </form>
+        <div class="composer-foot"><span>Enter 发送 · Shift + Enter 换行</span><span>由你决定下一步</span></div>
+        <p id="feedback" class="feedback" role="status" hidden></p>
+        <div id="ending" class="ending" hidden><div><span class="overline">QUEST COMPLETE</span><h3>信物已归，承诺已成。</h3><p id="ending-summary"></p></div><button id="play-again" class="primary-button" type="button">再启旅程 ↗</button></div>
+      </section>
+    </section>
+
+    <aside class="sidebar" aria-label="旅程资料">
+      <section class="quest-card panel">
+        <div class="panel-heading"><h2>当前委托</h2><span id="quest-status" class="status-chip">进行中</span></div>
+        <h3>找回银叶信物</h3><p id="objective">进入旧礼拜堂，取回银叶信物，回到遗迹入口。</p>
+        <div class="quest-steps"><span id="step-entry">进入遗迹</span><b>·</b><span id="step-token">取回信物</span><b>·</b><span id="step-return">返回入口</span></div>
+      </section>
+
+      <section class="map-card panel">
+        <div class="panel-heading"><h2>遗迹地图</h2><span class="muted">三个地点</span></div>
+        <nav id="map" class="map" aria-label="地点地图"></nav>
+        <p class="map-caption">沿着来路，也能找到归途。</p>
+      </section>
+
+      <section class="character-card panel">
+        <div class="panel-heading"><h2>你的角色</h2><span class="muted">熟练 +2</span></div>
+        <div class="character-title"><div class="portrait" aria-hidden="true">林</div><div><h3 id="character-name">林恩</h3><p id="character-identity">人类 · 一级游荡者</p></div><span class="level">LV. 01</span></div>
+        <div id="abilities" class="abilities"></div>
+        <p class="skills-label">熟练技能</p><p id="skills" class="skills"></p>
+      </section>
+
+      <section class="inventory-card panel">
+        <div class="panel-heading"><h2>随身物品</h2><span id="item-count" class="muted">2 件</span></div>
+        <ul id="inventory" class="inventory"></ul>
+        <div id="known-facts" class="known-facts"></div>
+      </section>
+      <p class="rules-note">D&amp;D 5e 能力检定子集 · 单人微型冒险<br>骰子与状态由程序结算，旅程自动保存。</p>
+    </aside>
+  </main>
+  <footer class="app-footer"><span>THE SILVER LEAF</span><span>一场关于承诺的小小冒险</span><span>✦</span></footer>
+</body>
+</html>
