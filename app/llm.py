@@ -131,8 +131,15 @@ class LiveModel:
         except httpx.RequestError as exc:
             raise ModelError("无法连接模型服务，请检查地址和网络。") from exc
 
-        data = response.json()
-        usage = data.get("usage") or {}
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise ModelError("模型服务返回了无法解析的响应。") from exc
+        if not isinstance(data, dict):
+            raise ModelError("模型服务返回的响应不是 JSON 对象。")
+        usage = data.get("usage")
+        if not isinstance(usage, dict):
+            usage = {}
         metrics = {
             "stage": stage,
             "seconds": round(perf_counter() - start, 3),

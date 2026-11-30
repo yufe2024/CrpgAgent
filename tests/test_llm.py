@@ -74,3 +74,17 @@ class ModelRetryTests(unittest.TestCase):
             asyncio.run(run())
 
         self.assertEqual(len(requests), 2)
+
+    def test_non_json_http_response_is_a_model_error(self):
+        async def run():
+            model = LiveModel(
+                Settings("test-key", "https://model.test", "test-model", 5, ""),
+                transport=httpx.MockTransport(lambda _: httpx.Response(200, text="<html>")),
+            )
+            try:
+                return await model.interpret({"player_input": "观察周围"})
+            finally:
+                await model.close()
+
+        with self.assertRaises(ModelError):
+            asyncio.run(run())
