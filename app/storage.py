@@ -27,6 +27,15 @@ class GameStore:
                     PRIMARY KEY (game_id, request_id)
                                     )
                                 """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS action_inputs (
+                        game_id TEXT NOT NULL,
+                        request_id TEXT NOT NULL,
+                        command TEXT NOT NULL,
+                        flavor TEXT,
+                        PRIMARY KEY (game_id, request_id)
+                    )
+                """)
     def save(self,state:GameState)->None:
         with closing(sqlite3.connect(self.path))as db:
             with db:
@@ -66,7 +75,7 @@ class GameStore:
         )
 
     def save_action_result(
-            self, request_id: str, state: GameState, outcome: Outcome
+            self, request_id: str, state: GameState, outcome: Outcome, command: str | None = None
     ) -> tuple[GameState, Outcome] | None:
         game_id=str(state.id)
         state_json=state.model_dump_json()
@@ -100,8 +109,40 @@ class GameStore:
                     """,
                     (game_id,request_id,state_json,outcome_json),
                 )
+                if command is not None:
+                    db.execute(
+                        "INSERT INTO action_inputs (game_id, request_id, command) VALUES (?, ?, ?)",
+                        (game_id, request_id, command),
+                    )
                 if outcome.accepted:
                     db.execute(
                         "UPDATE games SET state_json=? WHERE id =?",
                         (state_json,game_id)
                     )
+
+    def recent_messages(self, game_id: str) -> list[dict]:
+        with closing(sqlite3.connect(self.path)) as db:
+            rows = db.execute("""
+                SELECT inputs.command, inputs.flavor, requests.outcome_json
+                FROM action_inputs AS inputs
+                JOIN action_requests AS requests USING (game_id, request_id)
+                WHERE game_id = ?
+                ORDER BY requests.rowid DESC
+                LIMIT 20
+            """, (game_id,)).fetchall()
+        messages = []
+        for command, flavor, outcome_json in reversed(rows):
+            outcome = Outcome.model_validate_json(outcome_json)
+            messages.extend((
+                {"role": "user", "content": command},
+                {"role": "assistant", "content": outcome.text, "flavor": flavor,
+                 "check": outcome.check.model_dump() if outcome.check else None},
+            ))
+        return messages
+
+    def save_flavor(self, game_id: str, request_id: str, flavor: str) -> None:
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(
+                "UPDATE action_inputs SET flavor = ? WHERE game_id = ? AND request_id = ?",
+                (flavor, game_id, request_id),
+            )

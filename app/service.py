@@ -45,7 +45,8 @@ class GameService:
 
         updated,outcome=execute(state,action)
         if self.store is not None:
-            cached = self.store.save_action_result(request_id,updated,outcome)
+            command = text or action.utterance or action.action_type
+            cached = self.store.save_action_result(request_id, updated, outcome, command)
             if cached is not None:
                 return self._cached_response(cached)
 
@@ -65,6 +66,8 @@ class GameService:
                 metrics.extend(timings)
             except ModelError:
                 warning="氛围描述暂不可用"
+        if self.store is not None and flavor:
+            self.store.save_flavor(state.id, request_id, flavor)
         return {
             "state": updated,
             "outcome": outcome,
