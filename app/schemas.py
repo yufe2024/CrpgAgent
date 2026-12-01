@@ -1,4 +1,4 @@
-from typing import Any,Literal
+from typing import Annotated, Any, Literal
 from typing import Literal
 from uuid import UUID
 
@@ -30,6 +30,24 @@ class GameState(BaseModel):
     flags: dict[str, bool] = Field(default_factory=dict)
 
 
+class Preparation(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    interaction_id: str = Field(min_length=1, max_length=64)
+    item_id: str = Field(min_length=1, max_length=64)
+    environment_id: str = Field(min_length=1, max_length=64)
+    method: str = Field(min_length=1, max_length=400)
+    effect: Literal["advantage"]
+
+
+class Ruling(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    decision: Literal["approve", "reject", "clarify"]
+    reason: str = Field(min_length=1, max_length=240)
+    evidence: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(max_length=3)
+
+
 class Action(BaseModel):
     model_config=ConfigDict(extra="forbid")
     #Literal 限制只允许出现以下字段
@@ -40,6 +58,7 @@ class Action(BaseModel):
     target_id:str|None=None
     interaction_id:str|None=None
     utterance:str=Field(default ="",max_length=1000)
+    preparation: Preparation | None = None
 
 
 class ActionRequest(BaseModel):
@@ -79,4 +98,9 @@ class Outcome(BaseModel):
     text:str
     check:CheckResult|None=None
     changes:dict[str,Any]=Field(default_factory=dict)
+    preparation: Preparation | None = None
+    ruling: Ruling | None = None
+    applied_effect: Literal["advantage"] | None = None
+    base_minutes: int | None = None
+    preparation_minutes: int = 0
 
