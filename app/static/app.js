@@ -61,6 +61,18 @@ function renderMessages(messages) {
     article.append(element("div", "message-avatar", message.role === "user" ? "你" : "✦"));
     const body = element("div", "message-body");
     body.append(element("div", "message-name", message.role === "user" ? "你的行动" : "旅途主持"));
+    if (message.preparation) {
+      const ruling = message.ruling;
+      const decision = {approve: "裁定批准", reject: "裁定拒绝", clarify: "需要澄清"}[ruling?.decision];
+      body.append(element("p", "", `准备 · ${message.preparation.method}`));
+      if (decision) body.append(element("p", "", `${decision} · ${ruling.reason}`));
+      if (message.accepted) {
+        const effect = message.applied_effect ? "获得优势" : "优势与劣势抵消";
+        body.append(element("p", "", `${effect} · 基础 ${message.base_minutes} 分钟 + 准备 ${message.preparation_minutes} 分钟`));
+      } else if (!ruling || ruling.decision === "approve") {
+        body.append(element("p", "", "规则未允许执行"));
+      }
+    }
     if (message.flavor) body.append(element("p", "flavor", message.flavor));
     body.append(element("p", "", message.content));
     if (message.check) body.append(renderCheck(message.check));
@@ -144,7 +156,7 @@ async function act(payload) {
     const data = await api(`/api/games/${snapshot.game.id}/actions`, body);
     render(data);
     failedRequest = null;
-    if (payload.text) $("action-input").value = "";
+    if (payload.text && data.accepted !== false) $("action-input").value = "";
   } catch (error) {
     failedRequest = {signature, body};
     feedback(error.message === "Failed to fetch" ? "网络连接中断，请重试。输入已保留。" : error.message);
