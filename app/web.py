@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import Settings
 from .content import CONTENT
 from .llm import LiveModel, ModelError
+from .rules import roll_d20
 from .schemas import ActionRequest, GameState
 from .service import GameService
 from .storage import GameStore, StaleGameState
@@ -20,11 +21,11 @@ from .view import player_view
 STATIC = Path(__file__).with_name("static")
 
 
-def create_app(database=None, model=None) -> FastAPI:
+def create_app(database=None, model=None, *, roll=roll_d20) -> FastAPI:
     store = GameStore(database or os.getenv("ADVENTURE_DB", "adventrue.db"))
     if model is None and (os.getenv("LLM_API_KEY") or os.getenv("DEEPSEEK_API_KEY")):
         model = LiveModel(Settings.from_environment())
-    service = GameService(model, store)
+    service = GameService(model, store, roll=roll)
     locks = WeakValueDictionary()
 
     @asynccontextmanager
@@ -78,6 +79,15 @@ def create_app(database=None, model=None) -> FastAPI:
                 raise HTTPException(502, str(error)) from error
             except StaleGameState as error:
                 raise HTTPException(409, str(error)) from error
-            return snapshot(load(game_id), result["warning"])
+            data = snapshot(load(game_id), result["warning"])
+            outcome = result["outcome"]
+            data["accepted"] = outcome.accepted
+            if outcome.preparation is not None:
+                data["action_result"] = {
+                    "proposal": result.get("proposal"),
+                    "outcome": outcome.model_dump(mode="json"),
+                    "metrics": result["metrics"],
+                }
+            return data
 
     return app

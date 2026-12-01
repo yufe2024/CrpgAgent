@@ -55,6 +55,7 @@ class WebTests(unittest.TestCase):
                     game = response.json()["game"]
                     self.assertEqual(index + 1, game["summary"]["turns"])
                 final = response.json()
+                self.assertTrue(final.pop("accepted"))
                 self.assertEqual("complete", game["quest_status"])
                 self.assertEqual(17, game["summary"]["minutes"])
                 self.assertEqual([], game["suggestions"])
@@ -62,4 +63,6 @@ class WebTests(unittest.TestCase):
 
             with TestClient(create_app(database)) as client:
                 self.assertEqual(final, client.get(path).json())
-                self.assertEqual(final, client.post(action_path, json=first).json())
+                replay = client.post(action_path, json=first).json()
+                self.assertTrue(replay.pop("accepted"))
+                self.assertEqual(final, replay)
