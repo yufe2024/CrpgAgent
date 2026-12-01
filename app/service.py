@@ -3,14 +3,16 @@ from .content import new_game
 from .storage import GameStore
 
 from .context import interpretation_context
-from .engine import describe_scene,execute
+from .engine import describe_scene, execute, preparation_context
 from .llm import ModelError
-from .schemas import ActionRequest,GameState
+from .rules import roll_d20
+from .schemas import ActionRequest, GameState, Ruling
 
 class GameService:
-    def __init__(self,model,store:GameStore|None=None):
+    def __init__(self,model,store:GameStore|None=None, *, roll=roll_d20):
         self.model=model
         self.store=store
+        self.roll = roll
 
     def create_game(self)->GameState:
         state=new_game()
@@ -27,7 +29,7 @@ class GameService:
         if self.store is not None:
             cached=self.store.load_action_result(str(state.id),request_id)
             if cached is not None:
-                return self._cached_response(cached)
+                return self._cached_response(cached, request_id)
             state = self.store.load(str(state.id))
             if state is None:
                 raise KeyError("找不到这份存档。")
@@ -43,12 +45,15 @@ class GameService:
             action, timings = await self.model.interpret(context)
             metrics.extend(timings)
 
-        updated,outcome=execute(state,action)
-        if self.store is not None:
-            command = text or action.utterance or action.action_type
-            cached = self.store.save_action_result(request_id, updated, outcome, command)
-            if cached is not None:
-                return self._cached_response(cached)
+        ruling = None
+        if action.preparation is not None:
+            context, error = preparation_context(state, action)
+            if error is None and self.model is not None:
+                ruling, timings = await self.model.adjudicate(context)
+                metrics.extend(timings)
+            elif error is None:
+                ruling = Ruling(decision="clarify", reason="需要配置模型才能裁定准备方法。", evidence=[])
+        updated, outcome = execute(state, action, roll=self.roll, ruling=ruling)
 
         flavor=None
         warning=None
@@ -66,18 +71,26 @@ class GameService:
                 metrics.extend(timings)
             except ModelError:
                 warning="氛围描述暂不可用"
-        if self.store is not None and flavor:
-            self.store.save_flavor(state.id, request_id, flavor)
-        return {
-            "state": updated,
-            "outcome": outcome,
+        metadata = {
+            "proposal": action.model_dump(mode="json"),
             "flavor": flavor,
             "warning": warning,
             "metrics": metrics,
         }
+        if self.store is not None:
+            command = text or action.utterance or action.action_type
+            cached = self.store.save_action_result(
+                request_id, updated, outcome, command, metadata=metadata,
+            )
+            if cached is not None:
+                return self._cached_response(cached, request_id)
+        return {
+            "state": updated,
+            "outcome": outcome,
+            **metadata,
+        }
 
-    @staticmethod
-    def _cached_response(cached):
+    def _cached_response(self, cached, request_id):
         state, outcome = cached
         return {
             "state": state,
@@ -85,4 +98,5 @@ class GameService:
             "flavor": None,
             "warning": None,
             "metrics": [],
+            **self.store.action_metadata(state.id, request_id),
         }

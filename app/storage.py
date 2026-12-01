@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from contextlib import closing
 
@@ -33,6 +34,14 @@ class GameStore:
                         request_id TEXT NOT NULL,
                         command TEXT NOT NULL,
                         flavor TEXT,
+                        PRIMARY KEY (game_id, request_id)
+                    )
+                """)
+                db.execute("""
+                    CREATE TABLE IF NOT EXISTS action_audit (
+                        game_id TEXT NOT NULL,
+                        request_id TEXT NOT NULL,
+                        metadata_json TEXT NOT NULL,
                         PRIMARY KEY (game_id, request_id)
                     )
                 """)
@@ -75,7 +84,8 @@ class GameStore:
         )
 
     def save_action_result(
-            self, request_id: str, state: GameState, outcome: Outcome, command: str | None = None
+            self, request_id: str, state: GameState, outcome: Outcome,
+            command: str | None = None, *, metadata: dict | None = None
     ) -> tuple[GameState, Outcome] | None:
         game_id=str(state.id)
         state_json=state.model_dump_json()
@@ -111,8 +121,13 @@ class GameStore:
                 )
                 if command is not None:
                     db.execute(
-                        "INSERT INTO action_inputs (game_id, request_id, command) VALUES (?, ?, ?)",
-                        (game_id, request_id, command),
+                        "INSERT INTO action_inputs (game_id, request_id, command, flavor) VALUES (?, ?, ?, ?)",
+                        (game_id, request_id, command, (metadata or {}).get("flavor")),
+                    )
+                if metadata is not None:
+                    db.execute(
+                        "INSERT INTO action_audit VALUES (?, ?, ?)",
+                        (game_id, request_id, json.dumps(metadata, ensure_ascii=False)),
                     )
                 if outcome.accepted:
                     db.execute(
@@ -136,13 +151,20 @@ class GameStore:
             messages.extend((
                 {"role": "user", "content": command},
                 {"role": "assistant", "content": outcome.text, "flavor": flavor,
-                 "check": outcome.check.model_dump() if outcome.check else None},
+                 "check": outcome.check.model_dump() if outcome.check else None,
+                 "preparation": outcome.preparation.model_dump() if outcome.preparation else None,
+                 "ruling": outcome.ruling.model_dump() if outcome.ruling else None,
+                 "accepted": outcome.accepted,
+                 "applied_effect": outcome.applied_effect,
+                 "base_minutes": outcome.base_minutes,
+                 "preparation_minutes": outcome.preparation_minutes},
             ))
         return messages
 
-    def save_flavor(self, game_id: str, request_id: str, flavor: str) -> None:
-        with closing(sqlite3.connect(self.path)) as db, db:
-            db.execute(
-                "UPDATE action_inputs SET flavor = ? WHERE game_id = ? AND request_id = ?",
-                (flavor, game_id, request_id),
-            )
+    def action_metadata(self, game_id: str, request_id: str) -> dict:
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute(
+                "SELECT metadata_json FROM action_audit WHERE game_id = ? AND request_id = ?",
+                (game_id, request_id),
+            ).fetchone()
+        return json.loads(row[0]) if row else {}
