@@ -1,7 +1,6 @@
-from .content import CONTENT
-from .schemas import GameState
+from .content import CONTENT, target_item_id
 from .rules import roll_d20, skill_check
-from .schemas import Action, GameState, Outcome
+from .schemas import Action, GameState, Outcome, Ruling
 
 
 def meets_conditions(state:GameState,conditions:dict)->bool:
@@ -22,6 +21,55 @@ def describe_scene(state:GameState)->str:
             return variant["text"]
     return scene["description"]
 
+
+def interaction_block(state: GameState, interaction_id: str, interaction: dict) -> str | None:
+    if state.flags.get(interaction.get("blocked_by_flag"), False):
+        return "这条路线已经打通，无需再次检定。"
+    if interaction.get("requires_fact") and interaction["requires_fact"] not in state.known_facts:
+        return "你还没有发现这项行动所需的线索。"
+    if interaction_id in state.attempted_checks:
+        return "这项检定已经尝试过，不能反复重掷。"
+    return None
+
+
+def preparation_context(state: GameState, action: Action) -> tuple[dict | None, str | None]:
+    plan = action.preparation
+    scene = CONTENT["scenes"][state.location]
+    if state.quest_status == "complete":
+        return None, "这次委托已完成。"
+    if action.action_type != "interact" or plan.interaction_id != action.interaction_id:
+        return None, "准备方案必须对应一项明确的检定交互。"
+    interaction = scene["interactions"].get(plan.interaction_id)
+    if interaction is None or interaction["target_id"] != action.target_id:
+        return None, "当前场景没有这项交互。"
+    blocked = interaction_block(state, plan.interaction_id, interaction)
+    if blocked:
+        return None, blocked
+    allowed = interaction.get("preparation")
+    if not allowed or interaction.get("skill") != allowed["skill"] or plan.effect != "advantage":
+        return None, "这项检定不适用所申请的准备效果。"
+    item = CONTENT["items"].get(plan.item_id)
+    if item is None or plan.item_id not in state.inventory:
+        return None, "背包里没有方案需要的工具。"
+    environment = scene["targets"].get(plan.environment_id)
+    if environment is None or (
+        environment.get("known_fact") and environment["known_fact"] not in state.known_facts
+    ):
+        return None, "当前场景没有已确认的对应环境对象，请先观察。"
+    if (allowed["item_capability"] not in item.get("capabilities", [])
+            or allowed["environment_capability"] not in environment.get("capabilities", [])):
+        return None, "工具或环境条件不适用于这项检定。"
+    return {
+        "preparation": plan.model_dump(),
+        "item": item,
+        "environment": environment,
+        "interaction": {
+            "label": interaction["label"],
+            "skill": interaction["skill"],
+            "target": scene["targets"][action.target_id]["description"],
+        },
+    }, None
+
 def can_move(state:GameState,destination:str)->bool:
     scene=CONTENT["scenes"][state.location]
     route=scene["exits"].get(destination)
@@ -40,7 +88,7 @@ def apply_effects(state:GameState,effects:dict)->None:
 
 
 def resolve_interaction(
-    state: GameState, action: Action, roll=roll_d20
+    state: GameState, action: Action, roll=roll_d20, *, advantage: bool = False
 ) -> tuple[Outcome, int]:
     # 返回行动结果和耗时；拒绝的行动耗时为 0
     def reject(text):
@@ -55,12 +103,9 @@ def resolve_interaction(
     if interaction["target_id"] != action.target_id:
         return reject("这项交互与所选目标不匹配。")
 
-    required_fact = interaction.get("requires_fact")
-    if required_fact and required_fact not in state.known_facts:
-        return reject("你还没有发现这项行动所需的线索。")
-
-    if action.interaction_id in state.attempted_checks:
-        return reject("相同条件下已经尝试过这项检定，不能反复重掷。")
+    blocked = interaction_block(state, action.interaction_id, interaction)
+    if blocked:
+        return reject(blocked)
 
     check = None
     success = True
@@ -71,6 +116,8 @@ def resolve_interaction(
             state.character,
             interaction["skill"],
             interaction["dc"],
+            advantage=advantage,
+            disadvantage=interaction.get("disadvantage", False),
             roll=roll,
         )
         success = check.success
@@ -89,8 +136,17 @@ def resolve_interaction(
 
 
 def execute(
-        state:GameState,action:Action,roll=roll_d20
+        state:GameState,action:Action,roll=roll_d20,*, ruling: Ruling | None = None
 )->tuple[GameState,Outcome]:
+    plan = action.preparation
+    if plan is not None:
+        _, error = preparation_context(state, action)
+        if error or ruling is None or ruling.decision != "approve":
+            text = error or (ruling.reason if ruling else "准备方案还没有通过合理性裁定。")
+            return state, Outcome(accepted=False, text=text, preparation=plan, ruling=ruling)
+        if not ruling.evidence or not set(ruling.evidence) <= {plan.item_id, plan.environment_id, plan.interaction_id}:
+            return state, Outcome(accepted=False, text="裁定没有引用有效的已知依据。", preparation=plan, ruling=ruling)
+
     if state.quest_status == "complete":
         return state, Outcome(accepted=False, text="这次委托已完成。")
 
@@ -106,9 +162,17 @@ def execute(
     updated = state.model_copy(deep=True)
 
     if action.action_type == "interact":
-        outcome, minutes = resolve_interaction(updated, action, roll=roll)
+        outcome, minutes = resolve_interaction(updated, action, roll=roll, advantage=plan is not None)
         if not outcome.accepted:
             return state, outcome
+        if plan is not None:
+            outcome.preparation = plan
+            outcome.ruling = ruling
+            if outcome.check.mode == "advantage":
+                outcome.applied_effect = "advantage"
+            outcome.base_minutes = minutes
+            outcome.preparation_minutes = CONTENT["preparation_minutes"]
+            minutes += outcome.preparation_minutes
     elif action.action_type=="move":
         destination = action.target_id
         if destination is None or not can_move(state, destination):
@@ -136,7 +200,7 @@ def execute(
 
             for entry_id, entry in entries:
                 # 已收入背包的物品不再出现在场景里
-                if entry.get("item") and entry_id in state.inventory:
+                if target_item_id(entry_id, entry) in state.inventory:
                     continue
                 descriptions.append(entry["description"])
                 fact = entry.get("discovery")
@@ -157,13 +221,14 @@ def execute(
             outcome = Outcome(text=target["talk"])
 
         elif action.action_type == "take":
-            if target_id is None or target is None or not target.get("item"):
+            item_id = target_item_id(target_id, target) if target is not None else None
+            if item_id not in CONTENT["items"]:
                 return state, Outcome(accepted=False, text="这里没有这件可拾取的物品。")
-            if target_id in state.inventory:
+            if item_id in state.inventory:
                 return state, Outcome(accepted=False, text="这件物品已经在背包里。")
 
-            updated.inventory.append(target_id)
-            outcome = Outcome(text=f"你收起了{target['name']}。")
+            updated.inventory.append(item_id)
+            outcome = Outcome(text=f"你收起了{CONTENT['items'][item_id]['name']}。")
     completion = CONTENT["completion"]
     if (
         updated.location == completion["location"]

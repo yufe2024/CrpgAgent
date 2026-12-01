@@ -1,5 +1,5 @@
-from .content import CONTENT
-from .engine import can_move, describe_scene
+from .content import CONTENT, target_item_id
+from .engine import can_move, describe_scene, interaction_block
 from .rules import ABILITIES, SKILLS, ability_modifier
 from .schemas import Action, GameState
 
@@ -8,7 +8,7 @@ def scene_actions(state: GameState) -> list[tuple[str, Action]]:
     scene = CONTENT["scenes"][state.location]
     actions = [("观察周围", Action(action_type="look"))]
     for target_id, target in scene["targets"].items():
-        if target.get("item") and target_id in state.inventory:
+        if target_item_id(target_id, target) in state.inventory:
             continue
         name = target["name"]
         actions.append((f"观察{name}", Action(action_type="look", target_id=target_id)))
@@ -17,8 +17,7 @@ def scene_actions(state: GameState) -> list[tuple[str, Action]]:
         if target.get("item"):
             actions.append((f"拾取{name}", Action(action_type="take", target_id=target_id)))
     for interaction_id, interaction in scene["interactions"].items():
-        fact = interaction.get("requires_fact")
-        if interaction_id in state.attempted_checks or (fact and fact not in state.known_facts):
+        if interaction_block(state, interaction_id, interaction):
             continue
         actions.append((
             interaction["label"],

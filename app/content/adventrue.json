@@ -8,9 +8,11 @@
     "chapel"
   ],
   "completion": {
-  "location": "entrance",
-  "requires_items": ["silver_token"]
-},
+    "location": "entrance",
+    "requires_items": [
+      "silver_token"
+    ]
+  },
   "opening": "暮色沿着旧石阶落下。你带着抄写员伊芙的委托书来到白栎礼拜堂：替她取回祖母留下的银叶信物。看守马洛拦在拱门前，目光从你的背包移到腰间。\n“里面的石墙经不起折腾。先说清楚，你来做什么？”",
   "ending": "银叶信物安稳地躺在掌心。马洛核对委托后，终于露出一点笑意：“伊芙会很高兴。谢谢你没有惊扰这里。”暮色中的归路已然明亮。你的委托完成了。",
   "character": {
@@ -35,12 +37,14 @@
   },
   "starting_inventory": [
     "commission",
-    "travel_kit"
+    "travel_kit",
+    "rope"
   ],
   "facts": {
     "contact_note": "发现伊芙的许可留言",
     "guard_motive": "马洛希望保护遗迹",
-    "debris_route": "杂物可逐件清理"
+    "debris_route": "杂物可逐件清理",
+    "wall_anchor_known": "发现矮墙外缘的牢固挂点"
   },
   "items": {
     "commission": {
@@ -54,6 +58,20 @@
     "silver_token": {
       "name": "银叶信物",
       "description": "一枚刻着白栎叶脉的旧银饰，属于伊芙的祖母。"
+    },
+    "rope": {
+      "name": "绳子",
+      "description": "能固定在牢固挂点并承受角色重量的旅行绳。",
+      "capabilities": [
+        "climbing_rope"
+      ]
+    },
+    "wooden_pole": {
+      "name": "结实木杆",
+      "description": "坚硬的木杆，可在稳固支点上充当杠杆。",
+      "capabilities": [
+        "lever"
+      ]
     }
   },
   "scenes": {
@@ -61,7 +79,7 @@
       "name": "遗迹入口",
       "eyebrow": "01 / THE THRESHOLD",
       "image": "entrance.svg",
-      "description": "白栎树影覆着断裂的石拱。看守马洛守着正门；右侧是一截矮墙，墙边立着旧告示牌。",
+      "description": "白栎树影覆着断裂的石拱。看守马洛守着正门；右侧是一截矮墙，墙边立着旧告示牌。矮墙外缘有一个牢固挂点，暂时处在看守视线之外。",
       "exits": {
         "foyer": {
           "requires_flags": [
@@ -72,12 +90,14 @@
       "target_order": [
         "entrance_guard",
         "side_wall",
-        "notice_board"
+        "notice_board",
+        "wall_anchor"
       ],
       "action_order": [
         "request_entry",
         "sneak_wall",
-        "show_note"
+        "show_note",
+        "climb_wall"
       ],
       "targets": {
         "entrance_guard": {
@@ -87,12 +107,22 @@
         },
         "side_wall": {
           "name": "侧面矮墙",
-          "description": "矮墙后就是前厅。你可以尝试趁马洛不注意翻过去。"
+          "description": "矮墙后就是前厅。你可以尝试趁马洛不注意翻过去。矮墙外缘有可承重的牢固挂点，暂时处在看守视线之外。",
+          "discovery": "wall_anchor_known"
         },
         "notice_board": {
           "name": "旧告示牌",
           "description": "告示牌背面有伊芙的留言：“马洛，请允许持委托书的人进入礼拜堂，取回祖母的银叶信物。——伊芙”",
           "discovery": "contact_note"
+        },
+        "wall_anchor": {
+          "name": "牢固挂点",
+          "description": "矮墙外缘的牢固挂点适合固定并承重。",
+          "discovery": "wall_anchor_known",
+          "known_fact": "wall_anchor_known",
+          "capabilities": [
+            "rope_anchor"
+          ]
         }
       },
       "interactions": {
@@ -113,7 +143,8 @@
             "set_flags": {
               "guard_alert": true
             }
-          }
+          },
+          "blocked_by_flag": "entrance_permission"
         },
         "sneak_wall": {
           "target_id": "side_wall",
@@ -133,7 +164,8 @@
             "set_flags": {
               "guard_alert": true
             }
-          }
+          },
+          "blocked_by_flag": "entrance_permission"
         },
         "show_note": {
           "target_id": "entrance_guard",
@@ -146,6 +178,27 @@
               "entrance_permission": true
             }
           }
+        },
+        "climb_wall": {
+          "target_id": "side_wall",
+          "label": "攀爬侧墙",
+          "skill": "athletics",
+          "dc": 10,
+          "minutes": 1,
+          "success": "你从看守视线之外攀过矮墙，进入前厅。这条路线已经打通。",
+          "failure": "你没能攀过墙沿，只得退回入口。你仍可从正门或走潜行路线。",
+          "success_effects": {
+            "set_flags": {
+              "entrance_permission": true
+            },
+            "location": "foyer"
+          },
+          "preparation": {
+            "skill": "athletics",
+            "item_capability": "climbing_rope",
+            "environment_capability": "rope_anchor"
+          },
+          "blocked_by_flag": "entrance_permission"
         }
       }
     },
@@ -153,7 +206,7 @@
       "name": "遗迹前厅",
       "eyebrow": "02 / THE VESTIBULE",
       "image": "foyer.svg",
-      "description": "破窗投下一束冷光。通往内室的木门被倒下的木架和碎石卡住；身后的拱廊通往入口。",
+      "description": "破窗投下一束冷光。通往内室的木门被倒下的木架和碎石卡住；身后的拱廊通往入口。杂物旁有稳固的石质支点。",
       "description_variants": [
         {
           "when": {
@@ -161,7 +214,7 @@
               "door_open"
             ]
           },
-          "text": "杂物已经移开，通往内室的木门敞开着。身后的拱廊通往入口。"
+          "text": "杂物已经移开，通往内室的木门敞开着。身后的拱廊通往入口。杂物旁的石质支点仍在。"
         }
       ],
       "exits": {
@@ -174,7 +227,9 @@
       },
       "target_order": [
         "inner_door",
-        "debris"
+        "debris",
+        "pole_on_floor",
+        "door_fulcrum"
       ],
       "action_order": [
         "push_door",
@@ -190,6 +245,18 @@
           "name": "木架与碎石",
           "description": "每一块杂物都搬得动。逐件清理约需十分钟，无需检定。",
           "discovery": "debris_route"
+        },
+        "pole_on_floor": {
+          "name": "结实木杆",
+          "description": "墙边的木杆结实耐用，可以拿起。",
+          "item": "wooden_pole"
+        },
+        "door_fulcrum": {
+          "name": "石质支点",
+          "description": "门边突出的坚固石块，可支撑木杆撬动卡门的杂物。",
+          "capabilities": [
+            "stable_fulcrum"
+          ]
         }
       },
       "interactions": {
@@ -205,6 +272,12 @@
             "set_flags": {
               "door_open": true
             }
+          },
+          "blocked_by_flag": "door_open",
+          "preparation": {
+            "skill": "athletics",
+            "item_capability": "lever",
+            "environment_capability": "stable_fulcrum"
           }
         },
         "clear_debris": {
@@ -256,5 +329,6 @@
       },
       "interactions": {}
     }
-  }
+  },
+  "preparation_minutes": 1
 }
