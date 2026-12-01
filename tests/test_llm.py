@@ -9,7 +9,7 @@ from app.llm import LiveModel, ModelError
 
 
 class ModelRetryTests(unittest.TestCase):
-    def run_case(self, outputs):
+    def run_case(self, outputs, stage="interpret"):
         requests = []
 
         # 拦截 HTTP 请求，按顺序返回预先准备的模型回答
@@ -39,7 +39,7 @@ class ModelRetryTests(unittest.TestCase):
                 transport=httpx.MockTransport(handler),
             )
             try:
-                return await model.interpret({"player_input": "翻墙"})
+                return await getattr(model, stage)({"player_input": "翻墙"})
             finally:
                 await model.close()
 
@@ -88,3 +88,13 @@ class ModelRetryTests(unittest.TestCase):
 
         with self.assertRaises(ModelError):
             asyncio.run(run())
+
+    def test_adjudication_repairs_invalid_decision_once(self):
+        requests, run = self.run_case([
+            '{"decision":"automatic_success"}',
+            '{"decision":"approve","reason":"绳索有助于攀爬","evidence":["rope"]}',
+        ], stage="adjudicate")
+        ruling, metrics = asyncio.run(run())
+        self.assertEqual("approve", ruling.decision)
+        self.assertEqual(2, len(requests))
+        self.assertEqual(["adjudicate", "adjudicate"], [entry["stage"] for entry in metrics])
