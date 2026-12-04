@@ -37,3 +37,16 @@ node --check app/static/app.js
 - 路线开放、看守许可和首次入内方式分别记载。潜行或攀爬仍允许往返，结局会区分是否经许可入内。旧档继续保留可达性，缺少的历史不猜测。
 
 [复刻指南](docs/REBUILD_GUIDE.md)记录数据流和扩展方式。[第三阶段验证记录](docs/PHASE3_VERIFICATION.md)包含自动化、浏览器和真实模型评估案例。
+
+## 第四阶段知识问答
+
+启动前先建立本地知识索引。没有 embedding 配置时默认使用关键词检索。
+
+```powershell
+.\.venv\Scripts\python.exe -m app.knowledge_cli build
+.\.venv\Scripts\python.exe -m app.knowledge_cli evaluate --mode all
+```
+
+配置聊天模型后，可询问“马洛为什么守在礼拜堂？”并在冒险纪事中展开「依据」。快捷行动无需知识索引或模型密钥。
+
+[第四阶段设置与评估](docs/PHASE4_KNOWLEDGE.md) · [机器可读评估结果](evaluation/results.json)

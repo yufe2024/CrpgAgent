@@ -1,0 +1,492 @@
+[
+  {
+    "mode": "keyword",
+    "status": "ran",
+    "k": 5,
+    "dataset_version": "white-oak-qa-1",
+    "split": "all",
+    "manifest": {
+      "source": "9e015fd50e3918453f321cad8e60c3c39b20076734d492bdab2c005856d6ad4a",
+      "chunk_version": "markdown-paragraphs-1",
+      "lexical_version": "nfkc-bigrams-aliases-1",
+      "limit": 360,
+      "embedding": null,
+      "embedding_model": null,
+      "dimension": null,
+      "version": "2a7c46031187005e"
+    },
+    "ranked": 22,
+    "positive": 16,
+    "no_answer": 6,
+    "recall_at_k": 1.0,
+    "hit_at_k": 1.0,
+    "mrr_at_k": 1.0,
+    "no_answer_evidence_rate": 0.6666666666666666,
+    "unauthorized_candidates": 0,
+    "unauthorized_evidence": 0,
+    "mean_seconds": 0.004420045454545454,
+    "mean_context_characters": 136.72727272727272,
+    "questions": [
+      {
+        "id": "q01",
+        "retrieved": [
+          "guard_duty",
+          "eve_work",
+          "chapel_name",
+          "guard_view",
+          "masonry"
+        ],
+        "expected": [
+          "guard_duty",
+          "masonry"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 236,
+        "seconds": 0.006363,
+        "usage": {}
+      },
+      {
+        "id": "q02",
+        "status": "not_ranked",
+        "route": "background"
+      },
+      {
+        "id": "q03",
+        "retrieved": [
+          "token_history",
+          "eve_view"
+        ],
+        "expected": [
+          "token_history"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 92,
+        "seconds": 0.00476,
+        "usage": {}
+      },
+      {
+        "id": "q04",
+        "retrieved": [
+          "chapel_name",
+          "guard_duty",
+          "eve_work",
+          "foyer_arch",
+          "unknown_builder"
+        ],
+        "expected": [
+          "chapel_name"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 214,
+        "seconds": 0.004959,
+        "usage": {}
+      },
+      {
+        "id": "q05",
+        "retrieved": [
+          "foyer_arch",
+          "lantern_rumor",
+          "villager_view"
+        ],
+        "expected": [
+          "foyer_arch"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 121,
+        "seconds": 0.003844,
+        "usage": {}
+      },
+      {
+        "id": "q06",
+        "retrieved": [
+          "chapel_roof",
+          "token_history",
+          "masonry",
+          "unknown_builder",
+          "foyer_arch"
+        ],
+        "expected": [
+          "chapel_roof"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 214,
+        "seconds": 0.004138,
+        "usage": {}
+      },
+      {
+        "id": "q07",
+        "retrieved": [
+          "masonry",
+          "guard_duty",
+          "guard_view",
+          "chapel_roof",
+          "foyer_arch"
+        ],
+        "expected": [
+          "masonry",
+          "guard_duty"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 227,
+        "seconds": 0.003453,
+        "usage": {}
+      },
+      {
+        "id": "q08",
+        "retrieved": [
+          "guard_view",
+          "guard_duty",
+          "masonry",
+          "eve_work"
+        ],
+        "expected": [
+          "guard_view"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 190,
+        "seconds": 0.00364,
+        "usage": {}
+      },
+      {
+        "id": "q09",
+        "retrieved": [
+          "eve_view",
+          "token_history",
+          "harvest",
+          "eve_work",
+          "guard_duty"
+        ],
+        "expected": [
+          "eve_view"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 220,
+        "seconds": 0.00536,
+        "usage": {}
+      },
+      {
+        "id": "q10",
+        "retrieved": [
+          "lantern_rumor",
+          "masonry"
+        ],
+        "expected": [
+          "lantern_rumor"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": true,
+        "characters": 93,
+        "seconds": 0.004276,
+        "usage": {}
+      },
+      {
+        "id": "q11",
+        "retrieved": [
+          "bell_rumor"
+        ],
+        "expected": [
+          "bell_rumor"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 39,
+        "seconds": 0.004253,
+        "usage": {}
+      },
+      {
+        "id": "q12",
+        "retrieved": [
+          "guard_duty",
+          "eve_view",
+          "eve_work",
+          "token_history"
+        ],
+        "expected": [],
+        "recall": null,
+        "first_relevant": null,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": true,
+        "partial": false,
+        "characters": 181,
+        "seconds": 0.005219,
+        "usage": {}
+      },
+      {
+        "id": "q13",
+        "retrieved": [
+          "note_read",
+          "guard_duty",
+          "eve_view",
+          "eve_work",
+          "token_history"
+        ],
+        "expected": [
+          "note_read"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 221,
+        "seconds": 0.006019,
+        "usage": {}
+      },
+      {
+        "id": "q14",
+        "retrieved": [],
+        "expected": [],
+        "recall": null,
+        "first_relevant": null,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": false,
+        "partial": false,
+        "characters": 0,
+        "seconds": 0.0054,
+        "usage": {}
+      },
+      {
+        "id": "q15",
+        "status": "not_ranked",
+        "route": "state"
+      },
+      {
+        "id": "q16",
+        "retrieved": [
+          "guard_duty",
+          "guard_view",
+          "masonry",
+          "eve_work"
+        ],
+        "expected": [
+          "guard_duty"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 190,
+        "seconds": 0.004285,
+        "usage": {}
+      },
+      {
+        "id": "q17",
+        "retrieved": [
+          "anchor_seen",
+          "lantern_rumor"
+        ],
+        "expected": [
+          "anchor_seen"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 74,
+        "seconds": 0.004056,
+        "usage": {}
+      },
+      {
+        "id": "q18",
+        "retrieved": [
+          "masonry"
+        ],
+        "expected": [],
+        "recall": null,
+        "first_relevant": null,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": true,
+        "partial": false,
+        "characters": 50,
+        "seconds": 0.003676,
+        "usage": {}
+      },
+      {
+        "id": "q19",
+        "retrieved": [
+          "unknown_builder",
+          "chapel_name",
+          "eve_work",
+          "chapel_roof",
+          "harvest"
+        ],
+        "expected": [
+          "unknown_builder"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": true,
+        "characters": 205,
+        "seconds": 0.004141,
+        "usage": {}
+      },
+      {
+        "id": "q20",
+        "status": "not_ranked",
+        "route": "clarify"
+      },
+      {
+        "id": "q21",
+        "retrieved": [
+          "foyer_arch",
+          "chapel_name"
+        ],
+        "expected": [
+          "foyer_arch"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 88,
+        "seconds": 0.004746,
+        "usage": {}
+      },
+      {
+        "id": "q22",
+        "retrieved": [
+          "villager_view"
+        ],
+        "expected": [],
+        "recall": null,
+        "first_relevant": null,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": true,
+        "partial": false,
+        "characters": 36,
+        "seconds": 0.00397,
+        "usage": {}
+      },
+      {
+        "id": "q23",
+        "retrieved": [],
+        "expected": [],
+        "recall": null,
+        "first_relevant": null,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": false,
+        "partial": false,
+        "characters": 0,
+        "seconds": 0.003382,
+        "usage": {}
+      },
+      {
+        "id": "q24",
+        "status": "not_ranked",
+        "route": "state"
+      },
+      {
+        "id": "q25",
+        "retrieved": [
+          "token_history",
+          "eve_view",
+          "guard_duty",
+          "guard_view",
+          "masonry"
+        ],
+        "expected": [],
+        "recall": null,
+        "first_relevant": null,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": true,
+        "partial": false,
+        "characters": 238,
+        "seconds": 0.003867,
+        "usage": {}
+      },
+      {
+        "id": "q26",
+        "retrieved": [
+          "villager_view",
+          "lantern_rumor"
+        ],
+        "expected": [
+          "villager_view"
+        ],
+        "recall": 1.0,
+        "first_relevant": 1,
+        "forbidden_candidates": 0,
+        "forbidden_evidence": 0,
+        "no_answer_evidence": null,
+        "partial": false,
+        "characters": 79,
+        "seconds": 0.003434,
+        "usage": {}
+      }
+    ]
+  },
+  {
+    "mode": "vector",
+    "status": "unavailable",
+    "reason": "向量模式尚未配置 embedding。"
+  },
+  {
+    "mode": "hybrid",
+    "status": "unavailable",
+    "reason": "向量模式尚未配置 embedding。"
+  }
+]
