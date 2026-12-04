@@ -50,3 +50,5 @@ node --check app/static/app.js
 配置聊天模型后，可询问“马洛为什么守在礼拜堂？”并在冒险纪事中展开「依据」。快捷行动无需知识索引或模型密钥。
 
 [第四阶段设置与评估](docs/PHASE4_KNOWLEDGE.md) · [机器可读评估结果](evaluation/results.json)
+
+[持续维护的测试与量化记录](docs/VERIFICATION_METRICS.md)汇总本地测试、检索对照、浏览器验收及可用于简历的数据口径。
