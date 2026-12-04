@@ -14,7 +14,7 @@
     ]
   },
   "opening": "暮色沿着旧石阶落下。你带着抄写员伊芙的委托书来到白栎礼拜堂：替她取回祖母留下的银叶信物。看守马洛拦在拱门前，目光从你的背包移到腰间。\n“里面的石墙经不起折腾。先说清楚，你来做什么？”",
-  "ending": "银叶信物安稳地躺在掌心。马洛核对委托后，终于露出一点笑意：“伊芙会很高兴。谢谢你没有惊扰这里。”暮色中的归路已然明亮。你的委托完成了。",
+  "ending": "你带着银叶信物回到遗迹入口，完成了伊芙的委托。",
   "character": {
     "name": "林恩",
     "identity": "人类 · 一级游荡者",
@@ -83,7 +83,7 @@
       "exits": {
         "foyer": {
           "requires_flags": [
-            "entrance_permission"
+            "entrance_open"
           ]
         }
       },
@@ -103,7 +103,19 @@
         "entrance_guard": {
           "name": "看守马洛",
           "description": "马洛攥着修补石墙的工具。他担心来访者破坏遗迹，并不敌视你。",
-          "talk": "“前些天有人撬坏了石柱。”马洛说，“我答应抄写员伊芙照看这里。若你是来取她祖母的信物，说明来意就好。正门通向前厅，石台在更里面。”"
+          "talk": "“前些天有人撬坏了石柱。”马洛说，“我答应抄写员伊芙照看这里。若你是来取她祖母的信物，说明来意就好。正门通向前厅，石台在更里面。”",
+          "npc": {
+            "identity": "马洛，受伊芙托付看守白栎礼拜堂",
+            "goal": "保护石墙和遗迹",
+            "style": "谨慎、朴实、简短",
+            "topics": {
+              "duty": "伊芙托马洛照看遗迹。以前有人撬坏石柱，他不希望再有人损坏它。",
+              "eve": "马洛认识抄写员伊芙，答应替她照看礼拜堂。",
+              "entrance": "正门通向前厅；更里面有一张旧石台。",
+              "greeting": "马洛愿意听访客说明来意。"
+            },
+            "unknown": "没有目击玩家在其他房间的行为，也不知道信物现在是否被拿走。"
+          }
         },
         "side_wall": {
           "name": "侧面矮墙",
@@ -136,15 +148,16 @@
           "failure": "马洛仍有疑虑，警觉地盯住正门。相同条件下不能再次说服；你仍可找找委托的凭据，或考虑矮墙。",
           "success_effects": {
             "set_flags": {
-              "entrance_permission": true
-            }
+              "entrance_open": true
+            },
+            "guard_permission": true
           },
           "failure_effects": {
             "set_flags": {
               "guard_alert": true
             }
           },
-          "blocked_by_flag": "entrance_permission"
+          "blocked_by_flag": "entrance_open"
         },
         "sneak_wall": {
           "target_id": "side_wall",
@@ -156,16 +169,17 @@
           "failure": "碎石发出响声，马洛注意到了你。你退回入口，没有受伤。他提高了警觉；相同条件下无法再试这条路线。",
           "success_effects": {
             "set_flags": {
-              "entrance_permission": true
+              "entrance_open": true
             },
-            "location": "foyer"
+            "location": "foyer",
+            "first_entry": "stealth"
           },
           "failure_effects": {
             "set_flags": {
               "guard_alert": true
             }
           },
-          "blocked_by_flag": "entrance_permission"
+          "blocked_by_flag": "entrance_open"
         },
         "show_note": {
           "target_id": "entrance_guard",
@@ -175,9 +189,11 @@
           "success": "马洛认出了伊芙的笔迹：“原来就是你。小心些，前厅的门卡着杂物。”他为你让开正门，你获得了往返许可。",
           "success_effects": {
             "set_flags": {
-              "entrance_permission": true
-            }
-          }
+              "entrance_open": true
+            },
+            "guard_permission": true
+          },
+          "blocked_by_flag": "entrance_open"
         },
         "climb_wall": {
           "target_id": "side_wall",
@@ -189,16 +205,17 @@
           "failure": "你没能攀过墙沿，只得退回入口。你仍可从正门或走潜行路线。",
           "success_effects": {
             "set_flags": {
-              "entrance_permission": true
+              "entrance_open": true
             },
-            "location": "foyer"
+            "location": "foyer",
+            "first_entry": "climb"
           },
           "preparation": {
             "skill": "athletics",
             "item_capability": "climbing_rope",
             "environment_capability": "rope_anchor"
           },
-          "blocked_by_flag": "entrance_permission"
+          "blocked_by_flag": "entrance_open"
         }
       }
     },
@@ -289,7 +306,8 @@
             "set_flags": {
               "door_open": true
             }
-          }
+          },
+          "blocked_by_flag": "door_open"
         }
       }
     },
@@ -330,5 +348,6 @@
       "interactions": {}
     }
   },
-  "preparation_minutes": 1
+  "preparation_minutes": 1,
+  "authorized_ending": "你带着银叶信物回到入口。马洛认出了来时获准进入的你。伊芙的委托已经完成。"
 }

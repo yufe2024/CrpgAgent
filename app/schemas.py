@@ -1,9 +1,7 @@
 from typing import Annotated, Any, Literal
-from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from pydantic import BaseModel,Field
 
 class Character(BaseModel):
     name: str
@@ -28,6 +26,18 @@ class GameState(BaseModel):
     check_count: int = 0
     checks_succeeded: int = 0
     flags: dict[str, bool] = Field(default_factory=dict)
+    guard_permission: bool | None = None
+    first_entry: Literal["permission", "stealth", "climb", "unknown"] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def restore_legacy_entrance(cls, data):
+        if isinstance(data, dict) and data.get("flags", {}).get("entrance_permission"):
+            flags = {**data["flags"]}
+            flags.pop("entrance_permission")
+            flags.setdefault("entrance_open", True)
+            data = {"first_entry": "unknown", **data, "flags": flags}
+        return data
 
 
 class Preparation(BaseModel):
@@ -93,10 +103,19 @@ class CheckResult(BaseModel):
     dc:int
     success:bool
 
+class Block(BaseModel):
+    code: Literal["already_done", "missing_fact", "already_attempted", "missing_tool",
+                  "missing_environment", "incompatible", "ruling_rejected", "clarify",
+                  "unsupported", "invalid_target", "blocked_route"]
+    text: str
+    reference: str | None = None
+
+
 class Outcome(BaseModel):
     accepted:bool=True
     text:str
     check:CheckResult|None=None
+    block: Block | None = None
     changes:dict[str,Any]=Field(default_factory=dict)
     preparation: Preparation | None = None
     ruling: Ruling | None = None
@@ -104,3 +123,10 @@ class Outcome(BaseModel):
     base_minutes: int | None = None
     preparation_minutes: int = 0
 
+
+
+class HostResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    text: str = Field(min_length=1, max_length=500)
+    topic_ids: list[Annotated[str, Field(min_length=1, max_length=48)]] = Field(max_length=4)

@@ -40,7 +40,9 @@ def player_view(state: GameState) -> dict:
         "id": state.id,
         "objective": CONTENT["objective"],
         "quest_status": state.quest_status,
-        "entrance_permission": state.flags.get("entrance_permission", False),
+        "entrance_permission": state.flags.get("entrance_open", False),
+        "guard_permission": state.guard_permission,
+        "first_entry": state.first_entry,
         "location": {
             "name": scene["name"],
             "eyebrow": scene["eyebrow"],

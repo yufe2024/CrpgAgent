@@ -75,7 +75,7 @@ class PreparationTests(unittest.TestCase):
             (preparation(item="flight_potion"), self.state),
             (preparation(environment="imaginary_stairs"), self.state),
             (preparation(interaction="sneak_wall"), self.state),
-            (preparation(), self.state.model_copy(update={"flags": {"entrance_permission": True}})),
+            (preparation(), self.state.model_copy(update={"flags": {"entrance_open": True}})),
         ]:
             with self.subTest(plan=plan, state=state):
                 updated, outcome = execute(state, action(plan), ruling=self.approval,

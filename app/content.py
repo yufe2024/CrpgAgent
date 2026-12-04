@@ -18,5 +18,6 @@ def new_game()->GameState:
     return GameState(
         id =str(uuid4()),
         character=Character(**CONTENT["character"]),
+        guard_permission=False,
         inventory=CONTENT["starting_inventory"].copy(),
     )
