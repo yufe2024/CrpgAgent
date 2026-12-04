@@ -3,6 +3,7 @@ import math
 import os
 import sqlite3
 from contextlib import closing
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from time import perf_counter
@@ -64,21 +65,31 @@ def normalize(values):
 
 
 class KnowledgeIndex:
-    def __init__(self, path, *, root=ROOT, embedding=None, limit=360, top_k=5, rrf=60, budget=1200):
-        if min(top_k, rrf, budget) < 1:
+    def __init__(self, path, *, root=ROOT, embedding=None, limit=360, top_k=5, candidate_k=5,
+                 per_entry=2, rrf=60, budget=1200):
+        if min(top_k, candidate_k, per_entry, rrf, budget) < 1:
             raise KnowledgeError("检索参数必须为正整数。")
         self.path = Path(path)
         self.root = Path(root)
         self.embedding = embedding
         self.limit = limit
         self.top_k = top_k
+        self.candidate_k = candidate_k
+        self.per_entry = per_entry
         self.rrf = rrf
         self.budget = budget
 
     @classmethod
     def from_environment(cls):
-        return cls(os.getenv("CRPG_KNOWLEDGE_INDEX", ".knowledge-index.db"),
-                   embedding=Embedding.from_environment())
+        try:
+            return cls(os.getenv("CRPG_KNOWLEDGE_INDEX", ".knowledge-index.db"),
+                       embedding=Embedding.from_environment(),
+                       top_k=int(os.getenv("CRPG_EVIDENCE_K", "5")),
+                       candidate_k=int(os.getenv("CRPG_CANDIDATE_K", "5")),
+                       per_entry=int(os.getenv("CRPG_ENTRY_K", "2")),
+                       budget=int(os.getenv("CRPG_EVIDENCE_BUDGET", "1200")))
+        except ValueError as error:
+            raise KnowledgeError("知识检索限额须为正整数。") from error
 
     def open_existing(self):
         return sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True)
@@ -187,24 +198,35 @@ class KnowledgeIndex:
         for scores, weight in ((word_scores, 0.08), (vector_scores, 0.01)):
             ranking = sorted(scores, key=lambda key: (
                 -(scores[key] + weight * bool(related.intersection(by_id[key].entry["entities"]))), key
-            ))[:self.top_k]
+            ))[:self.candidate_k]
             ranks.append({key: rank for rank, key in enumerate(ranking, 1)})
         fused = {key: sum(1 / (self.rrf + rank[key]) for rank in ranks if key in rank)
                  for key in ranks[0].keys() | ranks[1].keys()}
         ordered = sorted(fused, key=lambda key: (-fused[key], key))
         hits = []
-        seen = set()
+        counts = Counter()
+        seen = {}
+        omitted = []
         remaining = self.budget
         for key in ordered:
             chunk = by_id[key]
             size = len(chunk.text) + len(chunk.entry["title"]) + len(chunk.entry["attribution"])
-            if chunk.entry["id"] in seen or size > remaining:
-                continue
-            hits.append(chunk.evidence())
-            seen.add(chunk.entry["id"])
-            remaining -= size
-            if len(hits) == self.top_k:
-                break
+            parent = chunk.entry["id"]
+            signature = (chunk.hash, *(json.dumps(chunk.entry[field], sort_keys=True)
+                         for field in ("kind", "attribution", "audience", "required_facts", "required_flags")))
+            if signature in seen:
+                omitted.append({"id": key, "reason": "duplicate_text", "kept_id": seen[signature]})
+            elif counts[parent] >= self.per_entry:
+                omitted.append({"id": key, "reason": "entry_limit"})
+            elif len(hits) >= self.top_k:
+                omitted.append({"id": key, "reason": "evidence_limit"})
+            elif size > remaining:
+                omitted.append({"id": key, "reason": "character_budget"})
+            else:
+                hits.append(chunk.evidence())
+                seen[signature] = key
+                counts[parent] += 1
+                remaining -= size
         trace = {
             "query": query, "scope": scope.fingerprint(), "subject": scope.subject,
             "mode": mode, "version": manifest["version"], "embedding_model": manifest["embedding_model"],
@@ -213,6 +235,8 @@ class KnowledgeIndex:
             "candidates": [{"id": key, "keyword_rank": ranks[0].get(key), "vector_rank": ranks[1].get(key),
                             "keyword_score": word_scores.get(key), "vector_score": vector_scores.get(key),
                             "rrf": fused[key]} for key in ordered],
-            "evidence": [hit["id"] for hit in hits], "context_characters": self.budget - remaining,
+            "evidence": [hit["id"] for hit in hits], "omitted": omitted,
+            "embedding_calls": int(mode != "keyword" and bool(allowed)),
+            "context_characters": self.budget - remaining,
         }
         return hits, trace
