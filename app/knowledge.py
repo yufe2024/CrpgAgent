@@ -212,3 +212,40 @@ def build_query(question, previous_questions):
         anchor = next((value for value in reversed(previous_questions) if not is_followup(value)), None)
         return f"{question} {anchor[:240]}" if anchor else None
     return question
+
+
+def resolve_query(question, dialogue):
+    if not is_followup(question) or re.match(r"^那(?:个)?(?:抄写员|看守|告示牌|礼拜堂)", question):
+        return question, {"method": "direct", "history": [], "clarified": False}
+    recent = dialogue[-6:]
+    anchors = [message for message in recent if message["role"] == "user"
+               and not is_followup(message["content"])]
+    if not anchors:
+        return None, {"method": "clarify", "history": [], "clarified": True}
+    anchor = anchors[-1]
+    answer = recent[-1] if recent[-1]["role"] == "assistant" else {}
+    citations = answer.get("citations", [])
+    refs = [{"role": "user", "question": anchor["content"][:240]}]
+    if answer:
+        refs.append({"role": "assistant", "source_ids": [item["id"] for item in citations]})
+    notes = {"method": "clarify", "history": refs, "clarified": True}
+    question_tail = re.sub(r"[\s，。？！,.?!]+", "", question)
+    person_reference = re.match(r"^(那个人|那人|他|她)", question_tail)
+    if person_reference:
+        text = answer.get("content", "")
+        evidence = " ".join(item["excerpt"] for item in citations)
+        possible = []
+        for name in ("马洛", "伊芙"):
+            if name in text and name in evidence:
+                possible.append(name)
+        for pattern, label in [(r"有人撬坏(?:了)?石柱", "曾撬坏石柱的人")]:
+            if re.search(pattern, text) and re.search(pattern, evidence):
+                if question_tail.startswith(("那个人", "那人")):
+                    possible = [label]
+                else:
+                    possible.append(label)
+        if len(possible) != 1:
+            return None, notes
+        return f"{question} {possible[0]}", {**notes, "method": "cited_dialogue", "clarified": False,
+                                            "referent": possible[0]}
+    return f"{question} {anchor['content'][:240]}", {**notes, "method": "previous_question", "clarified": False}

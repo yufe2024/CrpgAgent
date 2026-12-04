@@ -80,6 +80,7 @@ async def play(service: GameService, store: GameStore, state: GameState) -> None
         history = [*history, {"role": "user", "content": label, "npc_id": result.get("npc_id"),
                               "knowledge_subject": result.get("knowledge_subject")},
                    {"role": "assistant", "content": reply, "npc_id": result.get("npc_id"),
+                    "knowledge_subject": result.get("knowledge_subject"), "citations": result.get("citations", []),
                     "check": outcome.check.model_dump() if outcome.check else None}][-20:]
 
 

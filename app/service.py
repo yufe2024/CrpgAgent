@@ -1,11 +1,12 @@
 import os
+from time import perf_counter
 
 from .content import CONTENT, new_game
 from .storage import GameStore
 
 from .context import interpretation_context, response_context
 from .engine import blocked_outcome, execute, preparation_context
-from .knowledge import KnowledgeError, Scope, build_query
+from .knowledge import KnowledgeError, Scope, resolve_query
 from .knowledge_index import KnowledgeIndex
 from .llm import ModelError
 from .rules import roll_d20
@@ -66,6 +67,7 @@ class GameService:
         subject = None
         citations = []
         trace = None
+        query_trace = None
         if text is not None and (
             outcome.block is None or outcome.block.code not in {"invalid_target", "unsupported"}
         ):
@@ -76,9 +78,12 @@ class GameService:
             )
             if background:
                 subject = npc_id or "player"
-                previous = [entry["content"] for entry in history
-                            if entry.get("role") == "user" and entry.get("knowledge_subject") == subject]
-                query = build_query(text, previous)
+                dialogue = [entry for entry in history if entry.get("knowledge_subject") == subject
+                            and (npc_id is None or entry.get("npc_id") == npc_id)]
+                query_start = perf_counter()
+                query, query_trace = resolve_query(text, dialogue)
+                query_trace = {**query_trace, "question": text, "query": query, "subject": subject,
+                               "seconds": round(perf_counter() - query_start, 6), "model_calls": 0}
                 reply = "这件事我不知道。" if npc_id else "目前没有足够的背景资料可以回答。"
                 if query is None:
                     reply = "你指的是哪位人物或哪件事？"
@@ -113,6 +118,7 @@ class GameService:
             "knowledge_subject": subject,
             "citations": citations,
             "retrieval": {**trace, "question": text, "citations": [item["id"] for item in citations]} if trace else None,
+            "query_construction": query_trace,
             "text_request": text is not None,
             "flavor": None,
             "warning": warning,

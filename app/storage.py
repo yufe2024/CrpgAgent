@@ -156,6 +156,7 @@ class GameStore:
                  "knowledge_subject": metadata.get("knowledge_subject")},
                 {"role": "assistant", "content": reply or outcome.text, "flavor": flavor,
                  "npc_id": metadata.get("npc_id"),
+                 "knowledge_subject": metadata.get("knowledge_subject"),
                  "citations": metadata.get("citations", []),
                  "rule_note": outcome.block.text if outcome.block else None,
                  "rule_code": outcome.block.code if outcome.block else None,
