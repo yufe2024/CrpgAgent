@@ -12,7 +12,7 @@ from app.content import new_game
 from app.engine import execute
 from app.llm import ModelError
 from app.rules import skill_check
-from app.schemas import Action, ActionRequest, Preparation, Ruling
+from app.schemas import Action, ActionRequest, HostResponse, Preparation, Ruling
 from app.service import GameService
 from app.storage import GameStore
 from app.web import create_app
@@ -52,11 +52,11 @@ class Model:
             evidence=[plan["item_id"], plan["environment_id"]],
         ), [{"stage": "adjudicate"}]
 
-    async def narrate(self, context):
-        self.calls.append("narrate")
-        if self.fail_stage == "narrate":
+    async def respond(self, context):
+        self.calls.append("respond")
+        if self.fail_stage == "respond":
             raise ModelError("叙述超时")
-        return "石墙旁吹过微风。", [{"stage": "narrate"}]
+        return HostResponse(text="石墙旁吹过微风。", topic_ids=[]), [{"stage": "respond"}]
 
     async def close(self):
         pass
@@ -120,11 +120,11 @@ class PreparationTests(unittest.TestCase):
         request = ActionRequest(request_id=uuid4(), text="盘起来放地上再爬")
         denied = asyncio.run(service.act(self.state, request, []))
         self.assertIs(self.state, denied["state"])
-        self.assertEqual(["interpret", "adjudicate"], model.calls)
+        self.assertEqual(["interpret", "adjudicate", "respond"], model.calls)
         model.proposal = action(preparation(item="flight_potion"))
         model.calls.clear()
         self.assertFalse(asyncio.run(service.act(self.state, request, []))["outcome"].accepted)
-        self.assertEqual(["interpret"], model.calls)
+        self.assertEqual(["interpret", "respond"], model.calls)
         model.decision = "clarify"
         model.proposal = action(preparation(method="用这个搞一下"))
         self.assertEqual("clarify", asyncio.run(service.act(self.state, request, []))["outcome"].ruling.decision)
@@ -149,10 +149,10 @@ class PreparationTests(unittest.TestCase):
                 model.fail_stage = "adjudicate"
                 self.assertEqual(502, client.post(f"{path}/actions", json=request).status_code)
                 self.assertEqual(original, client.get(path).json())
-                model.fail_stage = "narrate"
+                model.fail_stage = "respond"
                 model.calls.clear()
                 result = client.post(f"{path}/actions", json=request).json()
-                self.assertEqual(["interpret", "adjudicate", "narrate"], model.calls)
+                self.assertEqual(["interpret", "adjudicate", "respond"], model.calls)
                 self.assertTrue(result["accepted"])
                 self.assertEqual("遗迹前厅", result["game"]["location"]["name"])
                 self.assertEqual([2, 14], result["messages"][-1]["check"]["rolls"])

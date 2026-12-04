@@ -65,15 +65,18 @@ async def play(service: GameService, store: GameStore, state: GameState) -> None
 
         state = result["state"]
         outcome = result["outcome"]
-        print(outcome.text)
+        reply = result.get("reply", outcome.text)
+        print(reply)
+        if outcome.block and outcome.block.text != reply:
+            print(outcome.block.text)
         if outcome.check:
             print(check_text(outcome.check))
         if result["flavor"]:
             print(result["flavor"])
         if result["warning"]:
             print(result["warning"])
-        history = [*history, {"role": "user", "content": label},
-                   {"role": "assistant", "content": outcome.text}][-6:]
+        history = [*history, {"role": "user", "content": label, "npc_id": result.get("npc_id")},
+                   {"role": "assistant", "content": reply}][-6:]
 
 
 async def main() -> int:

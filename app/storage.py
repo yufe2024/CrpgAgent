@@ -138,19 +138,25 @@ class GameStore:
     def recent_messages(self, game_id: str) -> list[dict]:
         with closing(sqlite3.connect(self.path)) as db:
             rows = db.execute("""
-                SELECT inputs.command, inputs.flavor, requests.outcome_json
+                SELECT inputs.command, inputs.flavor, requests.outcome_json, audit.metadata_json
                 FROM action_inputs AS inputs
                 JOIN action_requests AS requests USING (game_id, request_id)
+                LEFT JOIN action_audit AS audit USING (game_id, request_id)
                 WHERE game_id = ?
                 ORDER BY requests.rowid DESC
                 LIMIT 20
             """, (game_id,)).fetchall()
         messages = []
-        for command, flavor, outcome_json in reversed(rows):
+        for command, flavor, outcome_json, metadata_json in reversed(rows):
+            metadata = json.loads(metadata_json) if metadata_json else {}
+            reply = metadata.get("reply")
             outcome = Outcome.model_validate_json(outcome_json)
             messages.extend((
-                {"role": "user", "content": command},
-                {"role": "assistant", "content": outcome.text, "flavor": flavor,
+                {"role": "user", "content": command, "npc_id": metadata.get("npc_id")},
+                {"role": "assistant", "content": reply or outcome.text, "flavor": flavor,
+                 "npc_id": metadata.get("npc_id"),
+                 "rule_note": outcome.block.text if outcome.block else None,
+                 "rule_code": outcome.block.code if outcome.block else None,
                  "check": outcome.check.model_dump() if outcome.check else None,
                  "preparation": outcome.preparation.model_dump() if outcome.preparation else None,
                  "ruling": outcome.ruling.model_dump() if outcome.ruling else None,

@@ -1,9 +1,8 @@
-from .content import CONTENT
 from .content import new_game
 from .storage import GameStore
 
-from .context import interpretation_context
-from .engine import describe_scene, execute, preparation_context
+from .context import interpretation_context, response_context
+from .engine import execute, preparation_context
 from .llm import ModelError
 from .rules import roll_d20
 from .schemas import ActionRequest, GameState, Ruling
@@ -55,25 +54,28 @@ class GameService:
                 ruling = Ruling(decision="clarify", reason="需要配置模型才能裁定准备方法。", evidence=[])
         updated, outcome = execute(state, action, roll=self.roll, ruling=ruling)
 
-        flavor=None
-        warning=None
-
-        if request.text is not None and outcome.accepted:
+        reply = outcome.text
+        warning = None
+        npc_id = action.target_id if action.action_type == "talk" and outcome.accepted else None
+        if text is not None and (
+            outcome.block is None or outcome.block.code not in {"invalid_target", "unsupported"}
+        ):
+            context = response_context(state, updated, action, outcome, text, history)
             try:
-                flavor,timings=await self.model.narrate({
-                    "scene":{
-                        "name":CONTENT["scenes"][updated.location]["name"],
-                        "description":describe_scene(updated),
-
-                    },
-                    "settlement":outcome.model_dump(),
-                })
+                response, timings = await self.model.respond(context)
                 metrics.extend(timings)
-            except ModelError:
-                warning="氛围描述暂不可用"
+                if not set(response.topic_ids) <= set(context.get("npc", {}).get("topics", {})):
+                    raise ModelError("主持人引用了未知话题。")
+                reply = response.text
+            except ModelError as error:
+                metrics.extend(error.metrics)
+                warning = "本次使用程序的备用回应。"
         metadata = {
             "proposal": action.model_dump(mode="json"),
-            "flavor": flavor,
+            "reply": reply,
+            "npc_id": npc_id,
+            "text_request": text is not None,
+            "flavor": None,
             "warning": warning,
             "metrics": metrics,
         }

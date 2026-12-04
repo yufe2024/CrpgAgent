@@ -60,7 +60,14 @@ function renderMessages(messages) {
     const article = element("article", "message " + message.role);
     article.append(element("div", "message-avatar", message.role === "user" ? "你" : "✦"));
     const body = element("div", "message-body");
-    body.append(element("div", "message-name", message.role === "user" ? "你的行动" : "旅途主持"));
+    body.append(element("div", "message-name",
+      message.role === "user" ? "你的行动" : message.npc_id === "entrance_guard" ? "看守马洛" : "旅途主持"));
+    if (message.flavor) body.append(element("p", "flavor", message.flavor));
+    body.append(element("p", "", message.content));
+    if (message.rule_note) {
+      const detail = message.rule_note === message.content ? "未执行" : `未执行 · ${message.rule_note}`;
+      body.append(element("p", "check-detail", detail));
+    }
     if (message.preparation) {
       const ruling = message.ruling;
       const decision = {approve: "裁定批准", reject: "裁定拒绝", clarify: "需要澄清"}[ruling?.decision];
@@ -73,8 +80,6 @@ function renderMessages(messages) {
         body.append(element("p", "", "规则未允许执行"));
       }
     }
-    if (message.flavor) body.append(element("p", "flavor", message.flavor));
-    body.append(element("p", "", message.content));
     if (message.check) body.append(renderCheck(message.check));
     article.append(body);
     return article;

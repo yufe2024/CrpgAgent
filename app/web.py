@@ -82,11 +82,12 @@ def create_app(database=None, model=None, *, roll=roll_d20) -> FastAPI:
             data = snapshot(load(game_id), result["warning"])
             outcome = result["outcome"]
             data["accepted"] = outcome.accepted
-            if outcome.preparation is not None:
+            if outcome.preparation is not None or result.get("text_request"):
                 data["action_result"] = {
                     "proposal": result.get("proposal"),
-                    "outcome": outcome.model_dump(mode="json"),
+                    "outcome": outcome.model_dump(mode="json", exclude={"block": {"reference"}}),
                     "metrics": result["metrics"],
+                    "reply": result.get("reply", outcome.text),
                 }
             return data
 
