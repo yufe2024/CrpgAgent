@@ -103,7 +103,7 @@ class HostTests(unittest.TestCase):
             {"role": "user", "content": "我去了内室", "npc_id": "other"},
             {"role": "user", "content": "你认识伊芙吗？", "npc_id": "entrance_guard"},
         ])
-        self.assertEqual(["你认识伊芙吗？"], context["recent_questions"])
+        self.assertEqual([{"role": "user", "content": "你认识伊芙吗？"}], context["recent_dialogue"])
         serialized = json.dumps(context, ensure_ascii=False)
         for hidden in ("silver_token", "contact_note", "你已经拿走信物", "我去了内室"):
             self.assertNotIn(hidden, serialized)
@@ -123,7 +123,10 @@ class HostTests(unittest.TestCase):
                     "request_id": str(uuid4()), "text": "为什么守在这里？",
                 }).json()
                 self.assertNotEqual(original["action_result"]["reply"], second["action_result"]["reply"])
-                self.assertEqual([first["text"]], model.contexts[-1]["recent_questions"])
+                self.assertEqual([
+                    {"role": "user", "content": first["text"]},
+                    {"role": "assistant", "content": original["action_result"]["reply"]},
+                ], model.contexts[-1]["recent_dialogue"])
             with TestClient(create_app(database, model)) as client:
                 replay = client.post(f"{path}/actions", json=first).json()
                 self.assertEqual(2, len(model.contexts))
@@ -151,6 +154,8 @@ class HostTests(unittest.TestCase):
             self.assertEqual(int(accepted), result["state"].turn_count)
             if accepted:
                 self.assertFalse(outcome.check.success)
+            self.assertEqual(accepted, model.contexts[-1]["result"]["executed"])
+            self.assertEqual(accepted, model.contexts[-1]["result"]["check_failed"])
         model.action = Action(action_type="unsupported")
         result = asyncio.run(service.act(state, ActionRequest(request_id=uuid4(), text="攻击马洛"), []))
         self.assertEqual("unsupported", result["outcome"].block.code)

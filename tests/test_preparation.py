@@ -34,6 +34,7 @@ class Model:
 
     def __init__(self):
         self.calls = []
+        self.response_context = None
         self.proposal = action(preparation())
         self.decision = "approve"
         self.fail_stage = None
@@ -54,6 +55,7 @@ class Model:
 
     async def respond(self, context):
         self.calls.append("respond")
+        self.response_context = context
         if self.fail_stage == "respond":
             raise ModelError("叙述超时")
         return HostResponse(text="石墙旁吹过微风。", topic_ids=[]), [{"stage": "respond"}]
@@ -121,10 +123,13 @@ class PreparationTests(unittest.TestCase):
         denied = asyncio.run(service.act(self.state, request, []))
         self.assertIs(self.state, denied["state"])
         self.assertEqual(["interpret", "adjudicate", "respond"], model.calls)
+        self.assertEqual("reject", model.response_context["preparation"]["ruling"]["decision"])
+        self.assertIn("空手爬", model.response_context["preparation"]["method"])
         model.proposal = action(preparation(item="flight_potion"))
         model.calls.clear()
         self.assertFalse(asyncio.run(service.act(self.state, request, []))["outcome"].accepted)
         self.assertEqual(["interpret", "respond"], model.calls)
+        self.assertIsNone(model.response_context["preparation"]["held_tool"])
         model.decision = "clarify"
         model.proposal = action(preparation(method="用这个搞一下"))
         self.assertEqual("clarify", asyncio.run(service.act(self.state, request, []))["outcome"].ruling.decision)

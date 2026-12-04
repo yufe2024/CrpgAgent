@@ -76,7 +76,7 @@ async def play(service: GameService, store: GameStore, state: GameState) -> None
         if result["warning"]:
             print(result["warning"])
         history = [*history, {"role": "user", "content": label, "npc_id": result.get("npc_id")},
-                   {"role": "assistant", "content": reply}][-6:]
+                   {"role": "assistant", "content": reply, "npc_id": result.get("npc_id")}][-6:]
 
 
 async def main() -> int:
