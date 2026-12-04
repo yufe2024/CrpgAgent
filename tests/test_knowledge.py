@@ -8,7 +8,8 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.knowledge import ROOT, KnowledgeError, Scope, build_query, load_chunks, source_files
+from app.knowledge import ROOT, KnowledgeError, Scope, build_query, load_chunks, resolve_query, source_files
+from app.knowledge_cli import resolve_annotations
 from app.knowledge_index import KnowledgeIndex, normalize
 from app.schemas import Action, HostResponse
 from app.web import create_app
@@ -140,6 +141,44 @@ class KnowledgeTests(unittest.TestCase):
         self.index.embedding = None
         with self.assertRaisesRegex(KnowledgeError, "尚未配置"):
             self.run_async(self.index.search("马洛", Scope(), "hybrid"))
+
+    def test_multiblock_budget_and_exact_duplicate(self):
+        self.run_async(self.index.build())
+        query = "入口石柱和内室穹顶分别是谁修缮的？"
+        hits, _ = self.run_async(self.index.search(query, Scope()))
+        self.assertTrue({"repair_notes:1", "repair_notes:2"} <= {hit["id"] for hit in hits})
+        self.index.budget = 57
+        _, trace = self.run_async(self.index.search(query, Scope()))
+        self.assertTrue({"repair_notes:1", "repair_notes:2"} <= {row["id"] for row in trace["candidates"]})
+        self.assertTrue(any(row["reason"] == "character_budget" for row in trace["omitted"]))
+        self.index.budget = 1200
+        _, trace = self.run_async(self.index.search("前厅旧账册 双圈 已复核 石料数量", Scope()))
+        self.assertTrue(any(row["reason"] == "duplicate_text" and row["kept_id"] == "ledger_marks:1"
+                            for row in trace["omitted"]))
+
+    def test_cited_npc_turn_resolves_unnamed_person_but_rejects_ambiguity(self):
+        chunks = {item.id: item for item in load_chunks(source_files(self.root))}
+        dialogue = [
+            {"role": "user", "content": "你为什么担心石柱受损？"},
+            {"role": "assistant", "content": "以前有人撬坏了石柱。",
+             "citations": [chunks["guard_duty:1"].evidence()]},
+        ]
+        query, trace = resolve_query("那个人后来怎么样了？", dialogue)
+        self.assertIn("曾撬坏石柱的人", query)
+        self.assertEqual("cited_dialogue", trace["method"])
+        dialogue[-1]["content"] = "马洛和伊芙都知道以前石柱受损。"
+        dialogue[-1]["citations"].append(chunks["eve_work:1"].evidence())
+        self.assertIsNone(resolve_query("他呢？", dialogue)[0])
+        dialogue[-1]["content"] = "实际上，我认识虚构的老钟匠。"
+        self.assertIsNone(resolve_query("他呢？", dialogue)[0])
+
+    def test_expired_evidence_annotation_is_rejected(self):
+        chunks = {item.id: item for item in load_chunks(source_files(self.root))}
+        metadata = {"entry": "repair_notes", "source": "repair_notes.md",
+                    "headings": ["修缮册的两项旧工程"], "lines": [600, 601], "hash": "old"}
+        with self.assertRaisesRegex(KnowledgeError, "失效"):
+            resolve_annotations({"id": "bad", "expected": ["repair_notes"], "evidence_groups": [[metadata]]},
+                                chunks)
 
     def test_web_citations_replay_and_state_routing(self):
         self.run_async(self.index.build())
