@@ -1,0 +1,200 @@
+import hashlib
+import json
+import math
+import re
+import unicodedata
+from collections import Counter
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .content import CONTENT
+
+ROOT = Path(__file__).parent / "knowledge"
+ADVENTURE = "white_oak"
+SUBJECTS = {"player", "entrance_guard", "host_internal", "villager"}
+ENTITIES = set(CONTENT["scenes"]) | {
+    target for scene in CONTENT["scenes"].values() for target in scene["targets"]
+}
+FLAGS = {"entrance_open", "door_open", "guard_alert"}
+ALIASES = {"岗哨": "看守", "守卫": "看守", "执勤": "看守", "书记员": "抄写员",
+           "修理": "修缮", "修复": "修缮", "石头柱子": "石柱", "大厅": "前厅"}
+LEXICAL_VERSION = "nfkc-bigrams-aliases-1"
+CHUNK_VERSION = "markdown-paragraphs-1"
+
+
+class KnowledgeError(RuntimeError):
+    pass
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+class Entry(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]{1,63}$")
+    adventure: str = Field(pattern=r"^[a-z][a-z0-9_]{1,63}$")
+    title: str = Field(min_length=1)
+    kind: Literal["fact", "rumor", "opinion"]
+    entities: list[str]
+    audience: list[str] = Field(min_length=1)
+    required_facts: list[str]
+    required_flags: list[str]
+    attribution: str = Field(min_length=1)
+
+
+@dataclass(frozen=True)
+class Chunk:
+    id: str
+    entry: dict
+    source: str
+    headings: list[str]
+    start: int
+    end: int
+    text: str
+    hash: str
+
+    def evidence(self):
+        return {"id": self.id, "title": self.entry["title"], "kind": self.entry["kind"],
+                "attribution": self.entry["attribution"], "excerpt": self.text,
+                "source": self.source, "headings": self.headings, "lines": [self.start, self.end]}
+
+
+@dataclass(frozen=True)
+class Scope:
+    adventure: str = ADVENTURE
+    subject: str = "player"
+    facts: frozenset[str] = frozenset()
+    flags: frozenset[str] = frozenset()
+    internal: bool = False
+    entities: tuple[str, ...] = ()
+
+    def allows(self, chunk):
+        entry = chunk.entry
+        return (
+            self.subject in SUBJECTS
+            and entry["adventure"] == self.adventure
+            and self.subject in entry["audience"]
+            and (self.internal if self.subject == "host_internal" else "player" in entry["audience"])
+            and set(entry["required_facts"]) <= self.facts
+            and set(entry["required_flags"]) <= self.flags
+        )
+
+    def fingerprint(self):
+        return digest(json.dumps([self.adventure, self.subject, sorted(self.facts),
+                                  sorted(self.flags), self.internal, self.entities]))[:16]
+
+
+def source_files(root):
+    root = root.resolve()
+    files = {}
+    for path in sorted(root.rglob("*.md")):
+        if not path.resolve().is_relative_to(root):
+            raise KnowledgeError("知识源路径超出目录。")
+        files[path.relative_to(root).as_posix()] = path.read_text(encoding="utf-8")
+    if not files:
+        raise KnowledgeError("知识目录没有 Markdown 条目。")
+    return files
+
+
+def source_hash(files):
+    return digest(json.dumps({name: digest(text) for name, text in files.items()}, sort_keys=True))
+
+
+def load_chunks(files, limit=360):
+    if limit < 64:
+        raise KnowledgeError("分块长度至少为 64 个字符。")
+    seen = set()
+    chunks = []
+    for name, source in files.items():
+        lines = source.splitlines()
+        try:
+            if len(lines) < 4 or lines[0] != "---" or lines[2] != "---":
+                raise ValueError("首三行须为 ---、单行 JSON 元数据、---")
+            entry = Entry.model_validate_json(lines[1]).model_dump()
+            if (entry["id"] in seen or not set(entry["audience"]) <= SUBJECTS
+                    or not set(entry["entities"]) <= ENTITIES
+                    or not set(entry["required_facts"]) <= set(CONTENT["facts"])
+                    or not set(entry["required_flags"]) <= FLAGS):
+                raise ValueError("重复 ID 或未知受众、实体、解锁条件")
+            seen.add(entry["id"])
+            if not any(line.strip() and not line.startswith("#") for line in lines[3:]):
+                raise ValueError("缺少正文")
+        except ValueError as error:
+            raise KnowledgeError(f"{name}: {error}") from error
+        headings = []
+        paragraph = []
+        ordinal = 0
+
+        def flush():
+            nonlocal ordinal
+            if not paragraph:
+                return
+            body = "\n".join(line for _, line in paragraph)
+            line_numbers = [number for number, line in paragraph for _ in range(len(line) + 1)]
+            offset = 0
+            while offset < len(body):
+                end = min(offset + limit, len(body))
+                if end < len(body):
+                    boundary = max(body.rfind(mark, offset, end) for mark in ("。", "！", "？", "\n"))
+                    if boundary >= offset + limit // 2:
+                        end = boundary + 1
+                text = body[offset:end].strip()
+                if text:
+                    ordinal += 1
+                    chunks.append(Chunk(f"{entry['id']}:{ordinal}", entry, name, headings.copy(),
+                                        line_numbers[offset], line_numbers[end - 1], text, digest(text)))
+                offset = end
+            paragraph.clear()
+
+        for number, line in enumerate(lines[3:], 4):
+            heading = re.match(r"^(#{1,6})\s+(.+)$", line)
+            if heading or not line.strip():
+                flush()
+                if heading:
+                    headings = headings[:len(heading[1]) - 1] + [heading[2]]
+            else:
+                paragraph.append((number, line))
+        flush()
+    return chunks
+
+
+def tokens(text):
+    text = unicodedata.normalize("NFKC", text).casefold()
+    for alias, canonical in ALIASES.items():
+        text = text.replace(alias, canonical)
+    result = []
+    for segment in re.findall(r"[\u3400-\u9fff]+|[a-z0-9]+", text):
+        if re.fullmatch(r"[a-z0-9]+", segment) or len(segment) == 1:
+            result.append(segment)
+        else:
+            result.extend(segment[index:index + 2] for index in range(len(segment) - 1))
+    return result
+
+
+def chunk_terms(chunk):
+    title = chunk.entry["title"]
+    return Counter(tokens(f"{title} {title} {chunk.entry['attribution']} {chunk.text}"))
+
+
+def lexical(query, candidates):
+    wanted = set(tokens(query))
+    if not candidates or not wanted:
+        return {}
+    average = sum(sum(terms.values()) for _, terms, _ in candidates) / len(candidates)
+    frequency = Counter(term for _, terms, _ in candidates for term in wanted & terms.keys())
+    scores = {}
+    for chunk, terms, _ in candidates:
+        length_norm = 1.2 * (0.25 + 0.75 * sum(terms.values()) / max(1, average))
+        score = sum(
+            math.log1p((len(candidates) - frequency[term] + 0.5) / (frequency[term] + 0.5))
+            * terms[term] * 2.2 / (terms[term] + length_norm)
+            for term in wanted & terms.keys()
+        )
+        if score:
+            scores[chunk.id] = score
+    return scores
