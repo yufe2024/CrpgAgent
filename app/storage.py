@@ -107,7 +107,7 @@ class GameStore:
                 current = db.execute(
                     "SELECT state_json FROM games WHERE id = ?", (game_id,)
                 ).fetchone()
-                expected_version = state.version - int(outcome.accepted)
+                expected_version = state.version - int(outcome.accepted and outcome.advances)
                 if current is None or GameState.model_validate_json(current[0]).version != expected_version:
                     raise StaleGameState("存档状态已变化，请重新加载后再行动。")
 
@@ -129,7 +129,7 @@ class GameStore:
                         "INSERT INTO action_audit VALUES (?, ?, ?)",
                         (game_id, request_id, json.dumps(metadata, ensure_ascii=False)),
                     )
-                if outcome.accepted:
+                if outcome.accepted and outcome.advances:
                     db.execute(
                         "UPDATE games SET state_json=? WHERE id =?",
                         (state_json,game_id)
@@ -152,9 +152,11 @@ class GameStore:
             reply = metadata.get("reply")
             outcome = Outcome.model_validate_json(outcome_json)
             messages.extend((
-                {"role": "user", "content": command, "npc_id": metadata.get("npc_id")},
+                {"role": "user", "content": command, "npc_id": metadata.get("npc_id"),
+                 "knowledge_subject": metadata.get("knowledge_subject")},
                 {"role": "assistant", "content": reply or outcome.text, "flavor": flavor,
                  "npc_id": metadata.get("npc_id"),
+                 "citations": metadata.get("citations", []),
                  "rule_note": outcome.block.text if outcome.block else None,
                  "rule_code": outcome.block.code if outcome.block else None,
                  "check": outcome.check.model_dump() if outcome.check else None,

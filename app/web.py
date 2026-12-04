@@ -21,11 +21,11 @@ from .view import player_view
 STATIC = Path(__file__).with_name("static")
 
 
-def create_app(database=None, model=None, *, roll=roll_d20) -> FastAPI:
+def create_app(database=None, model=None, *, roll=roll_d20, knowledge_index=None, knowledge_mode=None) -> FastAPI:
     store = GameStore(database or os.getenv("ADVENTURE_DB", "adventrue.db"))
     if model is None and (os.getenv("LLM_API_KEY") or os.getenv("DEEPSEEK_API_KEY")):
         model = LiveModel(Settings.from_environment())
-    service = GameService(model, store, roll=roll)
+    service = GameService(model, store, roll=roll, knowledge_index=knowledge_index, knowledge_mode=knowledge_mode)
     locks = WeakValueDictionary()
 
     @asynccontextmanager
@@ -88,6 +88,7 @@ def create_app(database=None, model=None, *, roll=roll_d20) -> FastAPI:
                     "outcome": outcome.model_dump(mode="json", exclude={"block": {"reference"}}),
                     "metrics": result["metrics"],
                     "reply": result.get("reply", outcome.text),
+                    "citations": result.get("citations", []),
                 }
             return data
 

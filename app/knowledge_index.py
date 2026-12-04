@@ -168,6 +168,7 @@ class KnowledgeIndex:
         if mode != "keyword" and manifest["embedding"] != self.embedding.identity:
             raise KnowledgeError("向量索引缺失或模型身份已更改，请重新构建。")
         word_scores = lexical(query, allowed) if mode != "vector" else {}
+        related = set(scope.entities)
         vector_scores = {}
         usage = {}
         if mode != "keyword" and allowed:
@@ -183,8 +184,10 @@ class KnowledgeIndex:
                     raise KnowledgeError("索引向量维度无效。")
                 vector_scores[chunk.id] = math.fsum(x * y for x, y in zip(vector, stored))
         ranks = []
-        for scores in (word_scores, vector_scores):
-            ranking = sorted(scores, key=lambda key: (-scores[key], key))[:self.top_k]
+        for scores, weight in ((word_scores, 0.08), (vector_scores, 0.01)):
+            ranking = sorted(scores, key=lambda key: (
+                -(scores[key] + weight * bool(related.intersection(by_id[key].entry["entities"]))), key
+            ))[:self.top_k]
             ranks.append({key: rank for rank, key in enumerate(ranking, 1)})
         fused = {key: sum(1 / (self.rrf + rank[key]) for rank in ranks if key in rank)
                  for key in ranks[0].keys() | ranks[1].keys()}

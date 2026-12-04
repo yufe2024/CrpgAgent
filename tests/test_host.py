@@ -43,7 +43,7 @@ class Host:
             raise ModelError("回应超时", [{"stage": "respond"}])
         topic = "duty" if "为什么" in context["player_input"] else "eve"
         if "npc" in context:
-            return HostResponse(text=context["npc"]["topics"][topic], topic_ids=[topic]), []
+            return HostResponse(text=f"替身话题 {topic}", topic_ids=[]), []
         return HostResponse(text="你希望尝试哪个目标？", topic_ids=[]), []
 
     async def close(self):

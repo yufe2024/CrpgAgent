@@ -175,6 +175,9 @@ def execute(
             code="unsupported", text="当前试玩支持探索、交谈、移动和检定，尚未实现战斗或施法。",
         ))
 
+    if action.action_type == "lore":
+        return state, Outcome(advances=False, text="当前记录没有提供足够的背景资料。")
+
     updated = state.model_copy(deep=True)
 
     if action.action_type == "interact":

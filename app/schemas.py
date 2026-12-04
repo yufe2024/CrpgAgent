@@ -63,12 +63,13 @@ class Action(BaseModel):
     #Literal 限制只允许出现以下字段
     action_type:Literal[
         "look", "talk", "move", "interact",
-        "take", "clarify", "unsupported"
+        "take", "clarify", "unsupported", "lore"
     ]
     target_id:str|None=None
     interaction_id:str|None=None
     utterance:str=Field(default ="",max_length=1000)
     preparation: Preparation | None = None
+    knowledge: Literal["background", "inventory", "door", "last_check"] | None = None
 
 
 class ActionRequest(BaseModel):
@@ -113,6 +114,7 @@ class Block(BaseModel):
 
 class Outcome(BaseModel):
     accepted:bool=True
+    advances: bool = True
     text:str
     check:CheckResult|None=None
     block: Block | None = None
@@ -130,3 +132,4 @@ class HostResponse(BaseModel):
 
     text: str = Field(min_length=1, max_length=500)
     topic_ids: list[Annotated[str, Field(min_length=1, max_length=48)]] = Field(max_length=4)
+    source_ids: list[Annotated[str, Field(min_length=1, max_length=80)]] = Field(default_factory=list, max_length=5)

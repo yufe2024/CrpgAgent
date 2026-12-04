@@ -4,7 +4,7 @@ import math
 import re
 import unicodedata
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
@@ -193,8 +193,22 @@ def lexical(query, candidates):
         score = sum(
             math.log1p((len(candidates) - frequency[term] + 0.5) / (frequency[term] + 0.5))
             * terms[term] * 2.2 / (terms[term] + length_norm)
-            for term in wanted & terms.keys()
+            for term in sorted(wanted & terms.keys())
         )
         if score:
             scores[chunk.id] = score
     return scores
+
+
+def is_followup(question):
+    compact = re.sub(r"[\s，。？！,.?!]+", "", question)
+    return len(compact) <= 12 and bool(re.search(
+        r"^(那|他|她|它|这件事|后来|然后)|^为什么(?:呢|呀)?$", compact
+    ))
+
+
+def build_query(question, previous_questions):
+    if is_followup(question):
+        anchor = next((value for value in reversed(previous_questions) if not is_followup(value)), None)
+        return f"{question} {anchor[:240]}" if anchor else None
+    return question

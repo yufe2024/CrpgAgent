@@ -75,8 +75,12 @@ async def play(service: GameService, store: GameStore, state: GameState) -> None
             print(result["flavor"])
         if result["warning"]:
             print(result["warning"])
-        history = [*history, {"role": "user", "content": label, "npc_id": result.get("npc_id")},
-                   {"role": "assistant", "content": reply, "npc_id": result.get("npc_id")}][-6:]
+        for citation in result.get("citations", []):
+            print(f"依据 · {citation['title']}（{citation['attribution']}）")
+        history = [*history, {"role": "user", "content": label, "npc_id": result.get("npc_id"),
+                              "knowledge_subject": result.get("knowledge_subject")},
+                   {"role": "assistant", "content": reply, "npc_id": result.get("npc_id"),
+                    "check": outcome.check.model_dump() if outcome.check else None}][-20:]
 
 
 async def main() -> int:

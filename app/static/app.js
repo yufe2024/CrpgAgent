@@ -81,6 +81,16 @@ function renderMessages(messages) {
       }
     }
     if (message.check) body.append(renderCheck(message.check));
+    if (message.citations?.length) {
+      const details = element("details", "");
+      details.append(element("summary", "", "依据"));
+      const labels = {fact: "记录", rumor: "传闻", opinion: "观点"};
+      for (const citation of message.citations) {
+        details.append(element("p", "", `${citation.title} · ${labels[citation.kind]} · ${citation.attribution}`));
+        details.append(element("p", "", citation.excerpt));
+      }
+      body.append(details);
+    }
     article.append(body);
     return article;
   });
