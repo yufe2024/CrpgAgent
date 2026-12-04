@@ -3,6 +3,42 @@ from .engine import describe_scene
 from .schemas import GameState
 
 
+def response_context(before, after, action, outcome, text, history):
+    scene = CONTENT["scenes"][after.location]
+    npc = None
+    if outcome.accepted and action.action_type == "talk":
+        npc = scene["targets"].get(action.target_id, {}).get("npc")
+    context = {
+        "player_input": text,
+        "action": {"type": action.action_type, "target_id": action.target_id,
+                   "interaction_id": action.interaction_id},
+        "scene": {"name": scene["name"], "description": describe_scene(after)},
+        "result": {"executed": outcome.accepted,
+                   "reason": outcome.block.code if outcome.block else None,
+                   "fact": outcome.text if npc is None else "双方已交谈；没有授予物品或改变许可。",
+                   "check": outcome.check.model_dump() if outcome.check else None},
+    }
+    if npc is not None:
+        context["npc"] = {**npc, "explicit_permission": before.guard_permission,
+                          "alert": before.flags.get("guard_alert", False)}
+        context["recent_questions"] = [
+            message["content"] for message in history
+            if message.get("role") == "user" and message.get("npc_id") == action.target_id
+        ][-3:]
+    else:
+        context["entry"] = {"before": before.first_entry, "after": after.first_entry,
+                            "explicit_permission": after.guard_permission}
+        context["changes"] = {
+            key: value for key, value in outcome.changes.items()
+            if key in {"location", "inventory", "quest_status", "game_minutes"}
+        }
+        context["recent_messages"] = [
+            {"role": message["role"], "content": message["content"]}
+            for message in history[-6:]
+        ]
+    return context
+
+
 def interpretation_context(
     state: GameState, text: str, messages: list[dict]
 ) -> dict:
