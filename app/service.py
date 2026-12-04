@@ -4,12 +4,12 @@ from .content import CONTENT, new_game
 from .storage import GameStore
 
 from .context import interpretation_context, response_context
-from .engine import execute, preparation_context
+from .engine import blocked_outcome, execute, preparation_context
 from .knowledge import KnowledgeError, Scope, build_query
 from .knowledge_index import KnowledgeIndex
 from .llm import ModelError
 from .rules import roll_d20
-from .schemas import ActionRequest, GameState, Ruling
+from .schemas import ActionRequest, Block, GameState, Ruling
 
 class GameService:
     def __init__(self,model,store:GameStore|None=None, *, roll=roll_d20, knowledge_index=None, knowledge_mode=None):
@@ -82,6 +82,8 @@ class GameService:
                 reply = "这件事我不知道。" if npc_id else "目前没有足够的背景资料可以回答。"
                 if query is None:
                     reply = "你指的是哪位人物或哪件事？"
+                    updated = state
+                    outcome = blocked_outcome(Block(code="clarify", text=reply))
                 else:
                     scope = Scope(subject=subject, facts=frozenset(state.known_facts),
                                   flags=frozenset(key for key, value in state.flags.items() if value),
